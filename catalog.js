@@ -14,9 +14,15 @@ export const CATEGORIES = [
 export const CURATED = {
   "@anysearch/anysearch-dsh": {
     display: "@anysearch/anysearch-dsh",
-    category: "浏览器与视觉",
+    category: "开发与集成",
     purpose: "将 AnySearch 作为插件接入 DeepSeek Harness。无需改变 Harness 使用方式，即可通过原生 web_search 和 web_fetch 获得实时网页搜索、URL 清洗正文、垂直领域搜索和批…",
-    how: "工具：anysearch_batch_search、anysearch_capabilities、anysearch_search",
+    how: "入口：不用点按钮，直接跟模型说要做的事，它会自动调用 anysearch_batch_search、anysearch_capabilities、anysearch_search",
+  },
+  "@avengers233/dsh-desktop-control": {
+    display: "@avengers233/dsh-desktop-control",
+    category: "浏览器与视觉",
+    purpose: "让会话直接操控 Windows 桌面的鼠标和键盘，并能截图查看屏幕、用本地 OCR 找屏幕文字、读取 UIA 控件：移动、点击、拖拽、滚轮、输入文字、按快捷键、截图和批量动作",
+    how: "入口：不用点按钮，直接跟模型说要做的事，它会自动调用 desktop_find、desktop_keyboard、desktop_mouse、desktop_screenshot 等 7 个",
   },
   "@liustack/modlens": {
     display: "modlens",
@@ -41,12 +47,6 @@ export const CURATED = {
     category: "记忆与上下文",
     purpose: "仓库级长期记忆页面，回答「为什么」",
     how: "hindsight_search_pages / hindsight_reflect",
-  },
-  "@xmanrui/dsh-im": {
-    display: "dsh-im",
-    category: "开发与集成",
-    purpose: "接入微信、飞书、QQ、Telegram 等",
-    how: "设置 → IM机器人；扫码绑定",
   },
   "avoid-ai-writing-cn": {
     display: "avoid-ai-writing-cn",
@@ -92,9 +92,9 @@ export const CURATED = {
   },
   "dsh-cost-meter": {
     display: "dsh-cost-meter",
-    category: "界面与陪伴",
+    category: "开发与集成",
     purpose: "费用计量：按会话统计 token 与成本，含各厂商余额与峰谷计价提醒",
-    how: "界面类插件：装好后在 DSH 界面里找它的入口（面板/侧栏/输入框旁的按钮），没有工具与命令可用",
+    how: "入口：装好后在 DSH 界面里找它的面板（侧栏或设置里的分页），点开就用，没有工具与命令",
   },
   "dsh-drawai": {
     display: "dsh-drawai",
@@ -107,6 +107,12 @@ export const CURATED = {
     category: "浏览器与视觉",
     purpose: "Agent 专用浏览器 + 实时观察窗",
     how: "ego_navigate → ego_snapshot → ego_click",
+  },
+  "dsh-ffmpeg": {
+    display: "dsh-ffmpeg",
+    category: "内容创作",
+    purpose: "基于本机 FFmpeg 的音视频处理工具集：媒体探测、剪辑拼接、预设转码、字幕烧录、视频总览图与 GIF 导出",
+    how: "入口：不用点按钮，直接跟模型说要做的事，它会自动调用 ffmpeg_adjust、ffmpeg_concat、ffmpeg_cut、ffmpeg_encode 等 11 个；README 里的用法：检查环境与放入素材：确认本机已安装 ffmpeg / ffprobe（可先问助手「检查一下 FFmpeg 环境能用吗」），将素材放进当前工作区",
   },
   "dsh-lit-fetch": {
     display: "dsh-lit-fetch",
@@ -126,11 +132,29 @@ export const CURATED = {
     purpose: "长期记忆、待办、技能管理、IM 通知",
     how: "memory / dtodo / de_channel_send；/advisor",
   },
+  "dsh-mobile-plugin": {
+    display: "dsh-mobile-plugin",
+    category: "开发与集成",
+    purpose: "把手机、平板接上这台电脑的 DSH：对话、文件转发、插件管理都在手上",
+    how: "入口：不用点按钮，直接跟模型说要做的事，它会自动调用 dsh_feedback、dsh_workspace、extension_present、session_cleanup",
+  },
+  "dsh-ocr-local": {
+    display: "dsh-ocr-local",
+    category: "浏览器与视觉",
+    purpose: "Local OCR fallback for DeepSeek Harness (Web): when the routed model cannot accept image…",
+    how: "入口：不用点按钮，直接跟模型说要做的事，它会自动调用 ocr_image、ocr_setup",
+  },
   "dsh-ops": {
     display: "dsh-ops",
     category: "开发与集成",
     purpose: "执行命令、查文件、搜内容",
     how: "ops_bash / ops_inspect_local_file / ops_grep",
+  },
+  "dsh-origin-plugin": {
+    display: "dsh-origin-plugin",
+    category: "开发与集成",
+    purpose: "Drive OriginLab Origin scientific plotting from any AI via MCP - 62 tools: file import…",
+    how: "README 里的用法：🚀 模型快速上手：本插件自带 DSH 原生 origin-plotting skill（安装后自动注册，；见下方「skill 速查」），模型画图前加载 skill 或调用 origin_help 即可秒懂用法，",
   },
   "dsh-pet": {
     display: "dsh-pet",
@@ -141,8 +165,8 @@ export const CURATED = {
   "dsh-plugin-catalog": {
     display: "插件清单",
     category: "维护与管理",
-    purpose: "插件清单：列出所有已装插件的作用、可用命令与用法、挂载项、调用次数与频率，就地检查更新/一键更新/启用停用/版本历史/回退/卸载，并一键导出到桌面的 Word 或 PDF",
-    how: "侧栏「插件清单」面板；或让模型用 plugin_catalog 工具（list/search/get/usage/updates/update/remove/export/versions/enable/disable），或在输入框敲 /plugin-catalog [包名 | updates | 大类名]。新装插件会自动补全作用与用法（现场起草 + 每 2 小时同步进手册）",
+    purpose: "插件清单：列出所有已装插件的作用、可用命令与用法、挂载项、调用次数与频率，就地检查更新/一键更新/启用停用/版本历史/回退/卸载，并一键导出到桌面的 Word 或 PDF；分类按加权打分，不再堆在「其他插件」；市场目录里有 tarball 时可一键「市场更新」；更新失败自动恢复原状并给出网络诊断",
+    how: "侧栏「插件清单」面板；或让模型用 plugin_catalog 工具（list/search/get/usage/updates/update/remove/export/versions/enable/disable），或在输入框敲 /plugin-catalog [包名 | updates | 大类名]。新装插件会自动补全作用与用法（现场起草 + 每 2 小时同步进手册）；市场更新走 /market-update（装市场 tarball，不比较 npm 版本）；每次更新前自动快照、失败回滚",
   },
   "dsh-plugin-wallpaper-engine": {
     display: "wallpaper-engine",
@@ -173,12 +197,6 @@ export const CURATED = {
     category: "维护与管理",
     purpose: "技能浏览、搜索、启停、市场安装",
     how: "设置 → 技能中枢",
-  },
-  "dsh-update-checker": {
-    display: "dsh-update-checker",
-    category: "维护与管理",
-    purpose: "检查主程序与插件更新",
-    how: "顶部横幅；设置 → 更新检查",
   },
   "dsh-vision-router": {
     display: "dsh-vision-router",

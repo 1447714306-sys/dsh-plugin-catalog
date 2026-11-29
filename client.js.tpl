@@ -340,6 +340,11 @@ function useUpdates() {
         return postAction('/update', { name: item.name, version: item.latest, confirm: true })
       }
 
+      // Market entries carry a tarball, so they skip version negotiation entirely.
+      function postMarketUpdate(item) {
+        return postAction('/market-update', { name: item.name, confirm: true })
+      }
+
       function postRemove(item) {
         return postAction('/remove', { name: item.name, confirm: true })
       }
@@ -355,7 +360,8 @@ function useUpdates() {
         items.forEach(function (item) {
           chain = chain.then(function () {
             setUpd({ running: true, current: item.name, results: Object.assign({}, results), restart: false })
-            return postUpdate(item).then(function (body) {
+            var send = item.marketUpdate ? function () { return postMarketUpdate(item) } : function () { return postUpdate(item) }
+            return send().then(function (body) {
               results[item.name] = Object.assign({}, body, { mode: 'update' })
               setUpd({ running: true, current: item.name, results: Object.assign({}, results), restart: false })
             })
@@ -371,6 +377,26 @@ function useUpdates() {
           })
           setUpd({ running: false, current: '', results: Object.assign({}, results), restart: restart })
           if (anyOk) {
+            catalog.load()
+            updates.check(true)
+          }
+        })
+      }
+
+      function runMarketUpdate(item) {
+        if (upd.running) return
+        setConfirm(null)
+        setUpd({ running: true, current: item.name, results: Object.assign({}, upd.results), restart: upd.restart })
+        postMarketUpdate(item).then(function (body) {
+          var next = Object.assign({}, upd.results)
+          next[item.name] = Object.assign({}, body, { mode: 'market' })
+          setUpd({
+            running: false,
+            current: '',
+            results: next,
+            restart: upd.restart || (body && body.application === 'restart-required') === true,
+          })
+          if (body && body.ok) {
             catalog.load()
             updates.check(true)
           }
@@ -892,6 +918,22 @@ function useUpdates() {
                                 upd.running && upd.current === item.name ? '更新中…' : upd.results[item.name] ? '再更新一次' : '更新',
                               )
                             : null,
+                          updateByName[item.name] && updateByName[item.name].marketUpdate
+                            ? h(
+                                'button',
+                                {
+                                  className: 'pc-updbtn',
+                                  type: 'button',
+                                  disabled: upd.running,
+                                  title: '按插件市场登记的信息安装最新版本',
+                                  onClick: function (event) {
+                                    event.stopPropagation()
+                                    openConfirm(item.name, 'market')
+                                  },
+                                },
+                                '市场更新',
+                              )
+                            : null,
                           item.removable === true
                           ? h(
                               'button',
@@ -931,6 +973,8 @@ function useUpdates() {
                                   )
                                 : confirm.mode === 'disable'
                                   ? h('div', null, '停用 ' + (item.title || item.name) + '？')
+                                  : confirm.mode === 'market'
+                                    ? h('div', null, '从插件市场安装 ' + (item.title || item.name) + ' 的最新版本？')
                                   : h(
                                       'div',
                                       null,
@@ -951,6 +995,8 @@ function useUpdates() {
                                     ? '它会把当前版本卸载、装回这个旧版本，装失败自动恢复；多数情况要重启 DSH 才生效。'
                                     : confirm.mode === 'disable'
                                       ? '它会从 profile 的选择里去掉，重启后不再挂载；包文件不会删，随时可以再启用。'
+                                      : confirm.mode === 'market'
+                                        ? '它会直接装插件市场目录里登记的 tarball（不查 npm 版本），装失败会自动恢复原状；装好之后多数情况要重启 DSH 才生效。'
                                       : '它会先卸载当前版本再装新版，装失败会自动回滚；装好之后多数情况要重启 DSH 才生效。',
                               ),
                               h(
@@ -967,6 +1013,7 @@ function useUpdates() {
                                       if (confirm.mode === 'remove') runRemove({ name: item.name })
                                       else if (confirm.mode === 'rollback') runRollback(item, confirm.version)
                                       else if (confirm.mode === 'disable') runToggle(item, false)
+                                      else if (confirm.mode === 'market') runMarketUpdate(item)
                                       else runUpdates([{ name: item.name, latest: updateByName[item.name].latest }])
                                     },
                                   },
@@ -978,6 +1025,8 @@ function useUpdates() {
                                         ? '确认回退'
                                         : confirm.mode === 'disable'
                                           ? '确认停用'
+                                        : confirm.mode === 'market'
+                                          ? '确认市场更新'
                                           : '确认更新',
                                 ),
                                 h(
@@ -1030,6 +1079,16 @@ function useUpdates() {
                                   (en.result.restartReason ? '，重启 DSH 后生效' : '，已生效') +
                                   '（包文件没动，可以随时改回来）',
                             )
+                          : null,
+                        upd.results[item.name] && upd.results[item.name].restored && upd.results[item.name].restored.length
+                          ? h(
+                              'p',
+                              { className: 'pc-updstat', 'data-ok': '1' },
+                              '已自动恢复原状（' + upd.results[item.name].restored.join('、') + '），插件还是原来的版本',
+                            )
+                          : null,
+                        upd.results[item.name] && upd.results[item.name].diagnosis
+                          ? h('p', { className: 'pc-updnote' }, upd.results[item.name].diagnosis)
                           : null,
                         upd.results[item.name] && upd.results[item.name].mode !== 'rollback'
                           ? h(
@@ -1179,6 +1238,19 @@ function useUpdates() {
                                       : item.specKind === 'local'
                                         ? '（本地目录，跟着源目录变）'
                                         : '',
+                                  )
+                                : null,
+                              updateByName[item.name] && updateByName[item.name].market
+                                ? h(
+                                    'div',
+                                    { className: 'pc-detail-row' },
+                                    h('b', null, '插件市场：'),
+                                    (updateByName[item.name].market.owner ? updateByName[item.name].market.owner + '/' : '') +
+                                      (updateByName[item.name].market.name || item.name),
+                                    '（' + (updateByName[item.name].market.category || '未分类') + '）',
+                                    updateByName[item.name].marketUpdate
+                                      ? ' 有可安装的 tarball：v' + updateByName[item.name].marketUpdate.version
+                                      : ' 目录里登记的版本与本地一致',
                                   )
                                 : null,
                               updateByName[item.name]

@@ -11,10 +11,12 @@
 - **状态**：显示「已启用」；profile 声明了但 `node_modules` 里没有包时，单独列为「声明了但没装上」，便于发现半装/坏装。
 - **功能重叠提示**：包名共享显著词（browser / context / zotero / ppt / memory …）的插件会互相标注「功能可能重叠」，只作提示，不是结论。
 - **更新检查与就地更新**：每个插件与 npm registry 的已发布 `latest` 对比（6 小时缓存），标出「可更新 vX」。更新不再是「自己去别处装」——卡片上的「更新」和顶部的「一键更新」会真的把新版本装上；本地符号链接包与 npm 上没有的私有包标注「没有发布源」，不参与对比，也不给更新按钮。
+- **插件市场兜底更新**：同时读一次市场目录（`https://awesome-dsh-plugin.com/plugins.json`，6 小时缓存）。npm 上没有发布源、或本机网络到 registry 不通的包，只要市场条目登记了 `tarball`，卡片上就多一个「市场更新」按钮——它直接装那个 tarball，不比较版本。面板详情里也会多一行「插件市场：owner/name（分类）」告诉你这个插件是否已收录、市场登记的版本与本地是否一致。
 - **卸载**：卡片上的「卸载」按钮把插件从 profile 的依赖与 `bundles` 声明里移除、删掉包文件。可卸载性由宿主判定——官方内置包、随安装包提供的可选包、本插件自己都没有这个按钮。
 - **使用统计**：扫本机的 DSH 会话日志，按工具调用给每个插件算「被调用多少次、占插件调用多少百分比、占全部工具调用多少百分比、最近一次调用时间」，卡片上一条「使用：」行直接显示，点开还能看到具体是哪些工具被调用。
 - **一键导出**：把当前清单（含每个插件的使用次数）排成一份 Word，需要 PDF 时用 DSH 自带的 LibreOffice 转一次；版式与手工做的那份《插件使用清单》一致（使用概览 → 按大类分组的作用/用法/使用表 → 统计口径与未归属调用）。
 - 按「内容创作 / 学术文献 / 浏览器与视觉 / 记忆与上下文 / 界面与陪伴 / 维护与管理 / 开发与集成 / 其他插件」分组展示。
+- **分类是加权打分得来的，不是关键词撞一下就算**：`插件清单-生成脚本/sync_catalog.py` 的 `CATEGORY_RULES` 给每类一组带权重的词（包名、`keywords`、描述、README 前 6000 字一起算，每词只计一次；`zotero`/`memory`/`sidebar`/`market`/`mcp` 这类具体词权重 4，`ui`/`doc`/`dev` 这种泛词只有 2），取分数最高者；一分都没有时按能力兜底（有工具→开发与集成、只有命令→维护与管理、只有 `dsh.client`→界面与陪伴），所以「其他插件」基本只剩真正无信号的包。`auto: true` 的条目每次刷新都会重算，只有新分数比旧分数高出 3 分才搬家，避免分类来回跳；手工条目（`auto: false`）永不改动。
 
 ## 左侧边栏面板
 
@@ -76,10 +78,13 @@
 - **精编说明是构建时写好的**，覆盖制作这份插件时已知的插件；以后新装的插件仍会被扫描出来，显示版本与元数据描述，并自动摘 README 用法，只是没有精编的一句话「怎么用」。
 - 挂载项来自 patch 文件，反映「声明了什么」，不等于运行时一定成功加载；README 节选是原文摘录，可能带作者自己的安装前提。
 - 宿主进程若没有 `DSH_PROFILE_DIR`（桌面版常见），会回退到扫描 `$DSH_HOME/profiles/*`，挑出声明了本插件的那个 profile；都找不到时才只输出内置精编清单。
-- **更新不是自己写一套安装器**：它转发到宿主的 `pluginManager.updateBundle()`，由那里负责卸载旧版本、装精确版本、`expected` 校验、失败回滚与重启语义。本插件不碰 `pnpm`，也不碰 profile 的 `package.json`。
+- **更新不是自己写一套安装器**：它转发到宿主的 `pluginManager.updateBundle()`，由那里负责卸载旧版本、装精确版本、`expected` 校验与重启语义；走市场通道时改调 `pluginManager.installBundle(tarball)`。本插件不碰 `pnpm`，也不碰 profile 的 `package.json`——除了下面这条失败恢复。
+- **更新失败会自动恢复原状（宿主的 remove-then-install 失败后不会自己回滚）**：更新前把包目录复制到 `os.tmpdir()/dsh-plugin-catalog-backup-<包名>-<时间戳>`，并记下它在 profile 的 `dependencies` 规格、是否在 `bundles` 里、当前版本；宿主报告 `failed` 时把目录拷回、把这两处声明写回 profile，面板显示「已自动恢复原状（插件文件、profile 声明），插件还是原来的版本」。成功则删掉备份。
+- **失败会给一句人话诊断**：解析宿主的安装输出，命中 `fetch failed` / `ETIMEDOUT` / `ECONNRESET` / `ENOTFOUND` 时直接指出「本机访问 github.com 不通（DNS 被污染或网络抖动）」，并点出 profile 里还有几个远程规格依赖受影响，建议改用本地 tarball 或先修网络——这比只显示 `operation-error` 有用得多。
 - **导出不依赖任何第三方库**：`.docx` 是本插件自己按 OOXML 拼的（`docx.js`，含手写 ZIP），PDF 才借 DSH 安装目录里的 `@deepseek-ai/libreoffice-kit`。导出的文件只是快照，不改任何插件或 profile；重新导出即刷新。
 - 导出只写桌面（或调用方显式指定的 `dir`）；下载路由只肯发桌面与旧的 `~/.dsh/exports/plugin-catalog/` 里的 `.docx` / `.pdf`，路径穿越一律 400。
-- 因此能更新的只有 `pluginManager` 判定可更新的包（registry 安装的第三方 profile 依赖，且清单里有 semver 版本）：随装自带的、`link:`/`file:` 本地开发的、git 固定提交的，卡片上没有更新按钮——本插件自己是本地开发包，故不参与自我更新。
+- 因此能更新的只有 `pluginManager` 判定可更新的包（registry 安装的第三方 profile 依赖，且清单里有 semver 版本）：随装自带的、`link:`/`file:` 本地开发的、git 固定提交的，卡片上没有普通的「更新」按钮——本插件自己是本地开发包，故不参与自我更新。
+- **例外只有市场通道**：只要市场目录里该包登记了 `tarball`，就有「市场更新」按钮（git/本地包也一样，因为它装的是市场给的 tarball，不查 npm 版本）。没有 tarball 的市场条目不给按钮，并在工具里说明「只能等作者发布或走 npm」。
 - 更新是写操作：路由只接受本机回环地址、要求 `confirm: true`，同一插件同时只允许一个更新在跑；面板里点了按钮还要再点一次「确认更新」。
 - 装完多半要**重启 DSH** 才生效（宿主报告 `restart-required` 时面板会明说）；重启后版本号才会刷新。
 - **卸载同样不是自己写一套删除器**：它转发到 `pluginManager.removeBundle()`，由宿主改 profile manifest、删包文件、处理在跑的 agent。可卸载性也由宿主给（`listBundles()` 的 `removable` / `optional` / `official` / `readOnlyReason`），面板不自己猜。
@@ -102,10 +107,11 @@
 ## 更新是怎么执行的
 
 1. 面板点击 → `POST /dsh-plugin-catalog/update`，body `{ name, version, confirm: true }`。
-2. 宿主校验：回环地址、`confirm`、包名与 semver 格式、该包在 profile 的声明里、同一插件没有在跑的更新。
-3. 调 `ctx.inject(['pluginManager'])` 拿到的服务：`updateBundle(name, version, { requestId })`。
-4. 回来的 `result.application` 决定提示：`applied`（已生效）、`restart-required`（重启后生效，带 `restartReason`）、`failed`（`error.code` 如 `incompatible-version` / `not-bundle` / `unexpected-package`）。失败时 profile 已被回滚到原版本。
-5. 成功即清掉该包的更新缓存与 README 缓存，面板重读数据，版本号刷新。
+2. 宿主校验：回环地址、`confirm`、包名与 semver 格式（市场通道改为校验市场条目存在且有 `tarball`）、该包在 profile 的声明里、同一插件没有在跑的更新。
+3. **先快照**：包目录 → `os.tmpdir()/dsh-plugin-catalog-backup-<包名>-<时间戳>`，同时记下 profile 的依赖规格、`bundles` 成员与当前版本。
+4. 调 `ctx.inject(['pluginManager'])` 拿到的服务：`updateBundle(name, version, { requestId })`；市场通道为 `installBundle(tarball, { requestId })`。
+5. 回来的 `result.application` 决定提示：`applied`（已生效）、`restart-required`（重启后生效，带 `restartReason`）、`failed`（`error.code` 如 `incompatible-version` / `not-bundle` / `unexpected-package`，附带诊断）。**失败即回滚**：拷回包目录 + 把 `dependencies` 与 `bundles` 写回 profile，然后报「已自动恢复原状」。
+6. 成功即清掉该包的更新缓存与 README 缓存，删掉快照，面板重读数据，版本号刷新。
 
 ## 卸载是怎么执行的
 

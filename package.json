@@ -1,8 +1,8 @@
 {
   "name": "dsh-plugin-catalog",
-  "version": "0.10.6",
+  "version": "0.11.0",
   "type": "module",
-  "description": "把 profile 里声明的每个插件列成可读清单：作用、怎么用、挂载项、README 用法、被调用次数与使用频率，并能在面板里就地检查更新、一键/选择性更新、启用停用、查看版本历史与回退、卸载、一键导出到桌面的 Word/PDF（选 PDF 时中间 Word 落在临时目录、转完就删，桌面只留一份 PDF），还给模型一个 plugin_catalog 工具与 /plugin-catalog 斜杠命令。新装的插件会自动补全作用与用法：现场识别斜杠命令与工具（含 defineTool 常量名），必要时用中文 README 首段补一句作用。",
+  "description": "把 profile 里声明的每个插件列成可读清单（分类按加权打分，不再堆在「其他插件」）：作用、怎么用、挂载项、README 用法、被调用次数与使用频率，并能在面板里就地检查更新、一键/选择性更新、启用停用、查看版本历史与回退、卸载、一键导出到桌面的 Word/PDF（选 PDF 时中间 Word 落在临时目录、转完就删，桌面只留一份 PDF），还给模型一个 plugin_catalog 工具与 /plugin-catalog 斜杠命令。新装的插件会自动补全作用与用法：现场识别斜杠命令与工具（含 defineTool 常量名），必要时用中文 README 首段补一句作用。",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",

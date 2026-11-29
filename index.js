@@ -967,13 +967,36 @@ export async function checkUpdates({ force = false } = {}) {
     item.hasUpdate = Boolean(entry.version && item.installed && compareVersions(entry.version, item.installed) > 0)
     return item
   })
+  const market = await marketIndex(force).catch(() => null)
+  if (market) {
+    for (const item of items) {
+      const entry = market.get(String(item.name).toLowerCase())
+      if (!entry) continue
+      item.market = {
+        name: entry.name,
+        page: entry.page,
+        category: entry.category,
+        version: entry.version,
+        tarball: entry.tarball,
+        npm: entry.npm,
+      }
+      // Plugins whose own source cannot be compared (git pin / local link / no npm
+      // package) still get an upgrade path when the market publishes a tarball.
+      if (item.source !== 'npm' && entry.tarball && item.name !== SELF) {
+        item.marketUpdate = { tarball: entry.tarball, version: entry.version || '' }
+      }
+    }
+  }
   const outdated = items.filter((item) => item.hasUpdate)
+  const marketable = items.filter((item) => item.marketUpdate)
   return {
     checkedAt: new Date().toISOString(),
     ttlHours: UPDATE_TTL_MS / 3600000,
     registry: REGISTRY,
     total: items.length,
     outdated: outdated.length,
+    market: market ? { count: market.size, error: marketCache.error } : null,
+    marketable: marketable.length,
     items,
   }
 }
@@ -1271,8 +1294,25 @@ function scanRegistrations(dir) {
       tools.add(defined[1])
       defined = DEFINE_TOOL_RE.exec(text)
     }
+
+    // Not every plugin registers through a name we can recognise (an MCP bridge or a
+    // helper such as registerSafely hides the call). A tool definition has a stable
+    // shape though: name + description + parameters, usually with output.
+    const shape = /name:\s*['"]([\w.-]+)['"]/gu
+    let named = shape.exec(text)
+    while (named) {
+      const window = text.slice(named.index, named.index + 2500)
+      if (window.includes('parameters:') && (window.includes('output:') || window.includes('isConcurrencySafe'))) {
+        tools.add(named[1])
+      }
+      named = shape.exec(text)
+    }
   }
-  return { commands: [...commands].sort(), tools: [...tools].sort() }
+  // 'desktop-control:tool-routing' is a namespace descriptor, not a callable name.
+  return {
+    commands: [...commands].filter((name) => !name.includes(':')).sort(),
+    tools: [...tools].filter((name) => !name.includes(':')).sort(),
+  }
 }
 
 function draftNote(dir, item) {
@@ -1281,10 +1321,11 @@ function draftNote(dir, item) {
   const scan = dir ? scanRegistrations(dir) : { commands: [], tools: [] }
   let how = ''
   if (scan.commands.length > 0) {
-    how = '斜杠命令：' + scan.commands.slice(0, 4).map((name) => (name.startsWith('/') ? name : '/' + name)).join('、')
+    const shown = scan.commands.slice(0, 3).map((name) => (name.startsWith('/') ? name : '/' + name))
+    how = '入口：输入框输入 ' + shown.join(' 或 ') + '；先打 ' + shown[0] + ' 看它怎么用'
   } else if (scan.tools.length > 0) {
     const shown = scan.tools.slice(0, 4).join('、')
-    how = '工具：' + shown + (scan.tools.length > 4 ? ` 等 ${scan.tools.length} 个` : '')
+    how = '入口：不用点按钮，直接跟模型说要做的事，它会自动调用 ' + shown + (scan.tools.length > 4 ? ` 等 ${scan.tools.length} 个` : '')
   } else if (item.client) {
     // Client-only plugins have no tool and no command: their entry point is the UI.
     const mounts = Array.isArray(item.mounts) ? item.mounts.filter((mount) => /slot|panel|sidebar|main|ui/iu.test(String(mount))) : []
@@ -1371,6 +1412,194 @@ function specNote(kind) {
   if (kind === 'git') return 'git 引用（固定在某个提交）：面板不比较提交，也不会自动更新'
   if (kind === 'local') return '本地包（link: 或符号链接）：内容跟着源目录变，没有可比较的发布版本'
   return ''
+}
+
+
+// --- update safety -----------------------------------------------------------
+// Updating a bundle is remove-then-install. When the install half fails (a network
+// blip on a profile that pulls one dependency straight from GitHub, say) the Host
+// leaves the plugin gone: the code is pruned and the profile stops declaring it.
+// That is the "it turned my plugin off" users see, so every write here takes a
+// snapshot first and puts the plugin back when the operation does not land.
+function profileJsonPath() {
+  const root = resolveProfileRoot()
+  return root ? path.join(root, 'package.json') : null
+}
+
+// discover() only sees packages that declare dsh.bundle; a half-installed plugin may
+// still sit in node_modules, and that copy is exactly what needs saving.
+function packageDirOf(name) {
+  const info = discover().get(name)
+  if (info?.dir) return { dir: info.dir, version: info.version || '' }
+  const root = resolveProfileRoot()
+  if (!root) return { dir: '', version: '' }
+  const guess = path.join(root, 'node_modules', ...String(name).split('/'))
+  if (!fs.existsSync(guess)) return { dir: '', version: '' }
+  const pkg = readJson(path.join(guess, 'package.json'))
+  return { dir: guess, version: String(pkg?.version || '') }
+}
+
+function snapshotPackage(name) {
+  const file = profileJsonPath()
+  const pkg = file ? readJson(file) : null
+  const bundles = Array.isArray(pkg?.dsh?.profile?.bundles) ? pkg.dsh.profile.bundles : []
+  const found = packageDirOf(name)
+  const dir = found.dir
+  const version = found.version
+  let backupDir = null
+  if (dir && fs.existsSync(path.join(dir, 'package.json'))) {
+    const safe = String(name).replace(/[^\w.-]+/gu, '_')
+    backupDir = path.join(os.tmpdir(), `dsh-plugin-catalog-backup-${safe}-${Date.now().toString(36)}`)
+    try {
+      fs.cpSync(dir, backupDir, { recursive: true, dereference: true })
+    } catch {
+      backupDir = null
+    }
+  }
+  return {
+    name,
+    file,
+    dep: pkg?.dependencies?.[name] ?? null,
+    inBundles: bundles.includes(name),
+    version,
+    dir,
+    backupDir,
+  }
+}
+
+function dropSnapshot(snapshot) {
+  if (snapshot?.backupDir) {
+    try {
+      fs.rmSync(snapshot.backupDir, { recursive: true, force: true })
+    } catch {
+      /* a leftover temp copy is harmless */
+    }
+  }
+}
+
+// Returns the list of things it actually put back, so the panel can say what happened
+// instead of claiming a rollback it did not perform.
+function restoreSnapshot(snapshot) {
+  const restored = []
+  if (!snapshot) return restored
+  if (snapshot.backupDir && snapshot.dir) {
+    const here = path.join(snapshot.dir, 'package.json')
+    if (!fs.existsSync(here)) {
+      try {
+        fs.rmSync(snapshot.dir, { recursive: true, force: true })
+        fs.mkdirSync(path.dirname(snapshot.dir), { recursive: true })
+        fs.cpSync(snapshot.backupDir, snapshot.dir, { recursive: true, dereference: true })
+        restored.push('插件文件')
+      } catch {
+        /* reported through the panel note instead of throwing */
+      }
+    }
+  }
+  if (snapshot.file && fs.existsSync(snapshot.file)) {
+    try {
+      const pkg = readJson(snapshot.file) || {}
+      if (snapshot.dep != null) {
+        pkg.dependencies = pkg.dependencies && typeof pkg.dependencies === 'object' ? pkg.dependencies : {}
+        pkg.dependencies[snapshot.name] = snapshot.dep
+      }
+      pkg.dsh = pkg.dsh && typeof pkg.dsh === 'object' ? pkg.dsh : {}
+      pkg.dsh.profile = pkg.dsh.profile && typeof pkg.dsh.profile === 'object' ? pkg.dsh.profile : {}
+      const list = Array.isArray(pkg.dsh.profile.bundles) ? pkg.dsh.profile.bundles : []
+      if (snapshot.inBundles && !list.includes(snapshot.name)) list.push(snapshot.name)
+      pkg.dsh.profile.bundles = list
+      fs.writeFileSync(snapshot.file, JSON.stringify(pkg, null, 2) + '\n')
+      restored.push('profile 声明')
+    } catch {
+      /* same */
+    }
+  }
+  dropSnapshot(snapshot)
+  return restored
+}
+
+// A failing pnpm run is almost always a network fact about this machine, not a bug in
+// the plugin; translating the URL it could not reach is what makes the message useful.
+function diagnoseFailure(output, name) {
+  const text = String(output || '')
+  if (!/ENOTFOUND|EAI_AGAIN|ETIMEDOUT|ECONNRESET|ECONNREFUSED|socket hang up|fetch failed|network/iu.test(text)) return ''
+  const urls = Array.from(text.matchAll(/https?:\/\/[^\s'"`)]+/gu), (m) => m[0])
+  let host = ''
+  for (const url of urls) {
+    try {
+      const parsed = new URL(url)
+      const lower = parsed.host.toLowerCase()
+      if (lower.includes('registry')) continue
+      host = parsed.host
+      break
+    } catch {
+      /* ignore malformed matches */
+    }
+  }
+  const remote = Array.from(profileDeps().entries()).filter(([, spec]) =>
+    /^https?:\/\//iu.test(String(spec)) || /^(?:github:|git\+|git:)/iu.test(String(spec)),
+  )
+  const hint = remote.length
+    ? `这个 profile 里有 ${remote.length} 个依赖是从网址/Git 安装的（${remote.map(([key]) => key).slice(0, 3).join('、')}${remote.length > 3 ? ' 等' : ''}），pnpm 每次安装都要重新去取。`
+    : '这个 profile 的依赖里没有远程地址，重试一次通常就好。'
+  return (
+    `安装阶段取包失败${host ? `（连不上 ${host}）` : ''}：本机访问这个地址超时或被 DNS 污染。` +
+    hint +
+    '可以先修好网络，或把该依赖换成 registry 版本/本地 tarball（file:…）再更新。'
+  )
+}
+
+// --- market catalogue --------------------------------------------------------
+// The panel used to compare against npm only, so plugins installed from a GitHub URL
+// (or a link:) never showed an update even when the market had one. The market list
+// carries the published version and tarball per plugin, which is exactly the missing
+// piece; it is cached like the registry.
+const MARKET_URL = 'https://awesome-dsh-plugin.com/plugins.json'
+const MARKET_TTL_MS = 6 * 60 * 60 * 1000
+const marketCache = { at: 0, map: null, pending: null, error: null }
+
+async function marketIndex(force = false) {
+  if (!force && marketCache.map && Date.now() - marketCache.at < MARKET_TTL_MS) return marketCache.map
+  if (marketCache.pending) return marketCache.pending
+  marketCache.pending = (async () => {
+    try {
+      const response = await fetch(MARKET_URL, { signal: AbortSignal.timeout(20000) })
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      const doc = await response.json()
+      const list = Array.isArray(doc) ? doc : doc?.plugins
+      if (!Array.isArray(list)) throw new Error('目录里没有 plugins 列表')
+      const map = new Map()
+      for (const entry of list) {
+        const key = String(entry?.name || '').toLowerCase()
+        if (!key) continue
+        map.set(key, {
+          name: entry.name,
+          owner: entry.owner || '',
+          page: entry.page || '',
+          category: entry.category || '',
+          version: entry.version || '',
+          npm: entry.npm || '',
+          tarball: entry.tarball || '',
+          added: entry.added || '',
+        })
+      }
+      marketCache.map = map
+      marketCache.at = Date.now()
+      marketCache.error = null
+      return map
+    } catch (error) {
+      marketCache.error = String(error?.message || error)
+      return marketCache.map
+    } finally {
+      marketCache.pending = null
+    }
+  })()
+  return marketCache.pending
+}
+
+async function marketPick(name, force = false) {
+  const map = await marketIndex(force).catch(() => null)
+  if (!map) return null
+  return map.get(String(name).toLowerCase()) || null
 }
 
 function joined() {
@@ -1679,6 +1908,18 @@ async function run(args) {
     if (local.length > 0) {
       lines.push('', `无发布源、未参与对比（${local.length}）：${local.map((item) => item.name).join('、')}`)
     }
+    const marketable = report.items.filter((item) => item.marketUpdate)
+    if (marketable.length > 0) {
+      lines.push('', `插件市场里有可安装的版本（${marketable.length}）：`)
+      for (const item of marketable) {
+        const entry = item.market || {}
+        lines.push(
+          `- **${item.title}**（\`${item.name}\`，当前 ${item.installed ? `v${item.installed}` : '未知版本'}）：` +
+            `${entry.version ? `市场标注 v${entry.version}` : '市场发布的是 tarball'}${entry.category ? `（分类 ${entry.category}）` : ''}`,
+        )
+      }
+      lines.push('  用 action="update" name="包名" source="market" confirm=true 安装市场版本（面板里是「从市场更新」）。')
+    }
     const broken = report.items.filter((item) => item.source === 'error')
     if (broken.length > 0) {
       lines.push('', `查询失败（${broken.length}）：${broken.map((item) => `${item.name}（${item.note}）`).join('、')}`)
@@ -1758,16 +1999,30 @@ async function run(args) {
     const name = String(args?.name || '').trim()
     const version = String(args?.version || '').trim()
     if (args?.confirm !== true) {
+      const viaMarket = String(args?.source || '').trim() === 'market'
       return [
-        `更新 ${name || '（未指定插件）'}${version ? ` 到 v${version}` : ''} 是写操作：它会经由宿主的 pluginManager 卸载旧版本、安装新版本，失败时回滚，并通常需要重启 DSH 才生效。`,
-        '确认后把 confirm=true 一起传再调用一次（面板里的「更新」按钮就是走这条通道）。',
+        viaMarket
+          ? `从插件市场更新 ${name || '（未指定插件）'} 是写操作：它会取市场目录（https://awesome-dsh-plugin.com/plugins.json）里登记的 tarball 直接安装，不比较 npm 版本；装失败会自动恢复原状，通常需要重启 DSH 才生效。`
+          : `更新 ${name || '（未指定插件）'}${version ? ` 到 v${version}` : ''} 是写操作：它会经由宿主的 pluginManager 卸载旧版本、安装新版本，失败时自动恢复原状，并通常需要重启 DSH 才生效。`,
+        viaMarket
+          ? '确认后把 name、source="market"、confirm=true 一起传再调用一次（面板里的「市场更新」按钮就是走这条通道）。'
+          : '确认后把 confirm=true 一起传再调用一次（面板里的「更新」按钮就是走这条通道）。',
       ].join('\n')
     }
-    if (!PACKAGE_NAME.test(name) || !SEMVER.test(version)) {
-      return '参数不完整：name 要精确包名（如 dsh-ppt），version 要目标版本号（如 0.36.0）。'
+    const fromMarket = String(args?.source || '').trim() === 'market'
+    if (!PACKAGE_NAME.test(name) || (!fromMarket && !SEMVER.test(version))) {
+      return fromMarket
+        ? '参数不完整：name 要精确包名（如 dsh-ppt）。'
+        : '参数不完整：name 要精确包名（如 dsh-ppt），version 要目标版本号（如 0.36.0）。'
+    }
+    let spec = ''
+    if (fromMarket) {
+      const entry = await marketPick(name, true)
+      if (!entry?.tarball) return `${name} 在插件市场目录里没有可安装的 tarball，只能等作者发布或走 npm。`
+      spec = entry.tarball
     }
     await bundlesInfo(true)
-    const summary = await performUpdate(name, version)
+    const summary = await performUpdate(name, version, { spec })
     const lines = [`更新 ${name}：v${summary.from || '?'} → v${summary.to || version}`]
     if (summary.ok) {
       lines.push(
@@ -1782,6 +2037,12 @@ async function run(args) {
       else if (code === 'unknown-plugin') lines.push('这个名字不在当前 profile 的插件声明里，先用 action="list" 确认包名。')
       else if (code === 'manager-unavailable') lines.push('宿主没有暴露 pluginManager 服务，只能到「设置 → 插件」里更新。')
       else if (code === 'busy') lines.push('同一个插件有更新正在进行，稍后再试。')
+      lines.push(
+        summary.restored && summary.restored.length > 0
+          ? `已自动恢复原状（${summary.restored.join('、')}），插件还是原来的版本，没有少东西；重启 DSH 后仍会挂载。`
+          : '宿主没有留下可恢复的现场，请用 action="list" 确认这个插件是否还在，必要时重新安装。',
+      )
+      if (summary.diagnosis) lines.push('', summary.diagnosis)
     }
     if (summary.warnings && summary.warnings.length > 0) {
       lines.push('', `附带警告（${summary.warnings.length}）：${summary.warnings.join('；')}`)
@@ -1917,7 +2178,7 @@ function updateSummary(result) {
   }
 }
 
-async function performUpdate(name, version) {
+async function performUpdate(name, version, options = {}) {
   const { rows } = joined()
   const row = rows.find((item) => item.name === name)
   if (!row) {
@@ -1934,22 +2195,54 @@ async function performUpdate(name, version) {
   if (WRITE_INFLIGHT.has(name)) {
     return { ok: false, name, error: { code: 'busy', diagnostic: '这个插件正在被更新或卸载，等它结束再点一次' } }
   }
+  const spec = String(options.spec || '').trim()
+  if (spec && !/^https?:\/\//iu.test(spec)) {
+    return { ok: false, name, error: { code: 'invalid-target', diagnostic: '市场安装地址必须是 http(s) 链接' } }
+  }
   WRITE_INFLIGHT.add(name)
   const requestId = `catalog-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
+  const snapshot = snapshotPackage(name)
   try {
-    const result = await pm.updateBundle(name, version, { requestId })
+    const result = spec
+      ? await pm.installBundle(spec, { requestId })
+      : await pm.updateBundle(name, version, { requestId })
     updateCache.delete(name)
     readmeCache.clear()
     await bundlesInfo(true)
+    const summary = updateSummary(result)
+    if (!summary.ok || String(summary.application) === 'failed') {
+      const restored = restoreSnapshot(snapshot)
+      return {
+        name,
+        from: result?.from || row.version || '',
+        to: spec ? '' : result?.to || version,
+        source: spec ? 'market' : 'npm',
+        warnings: Array.isArray(result?.warnings) ? result.warnings : [],
+        ...summary,
+        restored,
+        diagnosis: diagnoseFailure(summary.output, name),
+      }
+    }
+    dropSnapshot(snapshot)
     return {
       name,
       from: result?.from || row.version || '',
       to: result?.to || version,
+      source: spec ? 'market' : 'npm',
       warnings: Array.isArray(result?.warnings) ? result.warnings : [],
-      ...updateSummary(result),
+      ...summary,
+      restored: [],
+      diagnosis: '',
     }
   } catch (error) {
-    return { ok: false, name, error: { code: 'thrown', diagnostic: String(error?.message || error) } }
+    const restored = restoreSnapshot(snapshot)
+    return {
+      ok: false,
+      name,
+      error: { code: 'thrown', diagnostic: String(error?.message || error) },
+      restored,
+      diagnosis: diagnoseFailure(String(error?.message || error), name),
+    }
   } finally {
     WRITE_INFLIGHT.delete(name)
   }
@@ -2153,7 +2446,7 @@ async function handleToggle(req, res) {
   sendJson(res, status, JSON.stringify(summary))
 }
 
-async function handleUpdate(req, res) {
+async function handleUpdate(req, res, options = {}) {
   if (!isLocalRequest(req)) {
     sendJson(res, 403, JSON.stringify({ ok: false, error: { code: 'forbidden', diagnostic: '只接受本机回环地址的更新请求' } }))
     return
@@ -2173,12 +2466,31 @@ async function handleUpdate(req, res) {
   }
   const name = String(payload?.name || '').trim()
   const version = String(payload?.version || '').trim()
-  if (!PACKAGE_NAME.test(name) || !SEMVER.test(version)) {
-    sendJson(res, 400, JSON.stringify({ ok: false, error: { code: 'invalid-target', diagnostic: '包名或版本号格式不对' } }))
+  if (!PACKAGE_NAME.test(name)) {
+    sendJson(res, 400, JSON.stringify({ ok: false, error: { code: 'invalid-target', diagnostic: '包名格式不对' } }))
+    return
+  }
+  let spec = ''
+  if (options.market) {
+    const entry = await marketPick(name, true)
+    if (!entry || !entry.tarball) {
+      sendJson(
+        res,
+        400,
+        JSON.stringify({
+          ok: false,
+          error: { code: 'market-missing', diagnostic: '市场目录里没有这个插件可安装的 tarball，只能等作者发布' },
+        }),
+      )
+      return
+    }
+    spec = entry.tarball
+  } else if (!SEMVER.test(version)) {
+    sendJson(res, 400, JSON.stringify({ ok: false, error: { code: 'invalid-target', diagnostic: '版本号格式不对' } }))
     return
   }
   await bundlesInfo(true)
-  const summary = await performUpdate(name, version)
+  const summary = await performUpdate(name, version, { spec })
   sendJson(res, summary.ok ? 200 : summary.error?.code === 'unknown-plugin' ? 404 : 500, JSON.stringify(summary))
 }
 
@@ -2379,6 +2691,14 @@ async function serve(req, res) {
       url = null
     }
     const pathname = String(url?.pathname || ROUTE).replace(/\/+$/u, '')
+    if (pathname === `${ROUTE}/market-update`) {
+      if (method !== 'POST') {
+        sendJson(res, 405, JSON.stringify({ ok: false, error: { code: 'method-not-allowed', diagnostic: '市场更新只接受 POST' } }))
+        return
+      }
+      await handleUpdate(req, res, { market: true })
+      return
+    }
     if (pathname === `${ROUTE}/update` || pathname === `${ROUTE}/remove`) {
       const removing = pathname === `${ROUTE}/remove`
       if (method !== 'POST') {
@@ -2512,7 +2832,12 @@ export function apply(ctx) {
           },
           query: { type: 'string', description: 'search keyword, or the name/title fragment for get.' },
           name: { type: 'string', description: 'Exact package name for action="get" / action="update" / action="remove" / action="versions" / action="enable" / action="disable".' },
-          version: { type: 'string', description: 'Target version for action="update", e.g. 0.36.0.' },
+        source: {
+          type: 'string',
+          enum: ['npm', 'market'],
+          description: '更新来源：npm（默认，按 registry 版本）或 market（装插件市场目录里登记的 tarball）。',
+        },
+        version: { type: 'string', description: 'Target version for action="update", e.g. 0.36.0.' },
           confirm: { type: 'boolean', description: 'action="update" / action="remove" / action="enable" / action="disable": must be true, otherwise the call only explains what it would do.' },
           force: { type: 'boolean', description: 'usage: rescan the session logs now; updates: ignore the 6h cache and query the registry again.' },
           format: { type: 'string', enum: ['docx', 'pdf'], description: 'action="export": docx (default) or pdf.' },
