@@ -494,10 +494,22 @@ function useUpdates() {
         var alive = true
         fetch(ENDPOINT + '/restart.json', { headers: { accept: 'application/json' } })
           .then(function (res) {
+            if (!res.ok) {
+              // 404 的典型情形：这次更新改的是宿主代码，正在跑的进程还是旧版本，
+              // 探测接口还没注册进来。要如实说清楚，而不是让用户以为「刷新就能好」。
+              var outdated = { loaded: true, available: false, reason: 'host-outdated', hint: '' }
+              outdated.hint =
+                '宿主侧的探测接口还没加载（这次更新改的是宿主代码）。完全退出 DSH 再打开一次之后，这个按钮会自己判断该重启还是刷新。'
+              return outdated
+            }
             return res.json()
           })
           .then(function (body) {
             if (!alive || !body || typeof body !== 'object') return
+            if (body.loaded === true && body.reason === 'host-outdated') {
+              setRestartCap(body)
+              return
+            }
             setRestartCap({
               loaded: true,
               available: Boolean(body.available),
@@ -846,7 +858,9 @@ function useUpdates() {
                 'p',
                 { className: 'pc-banner' },
                 restartCap.loaded && !restartCap.available
-                  ? '有插件已经更新到新版本，但要重启 DSH 才生效。这台机器不允许插件自己重启，所以：完全退出 Harness（托盘里也要退，确认任务管理器没有残留进程）再打开，面板会自动显示新版本号。刷新页面只换界面，换不掉宿主代码。'
+                  ? '有插件已经更新到新版本，但要重启 DSH 才生效。' +
+                    (restartCap.hint ||
+                      '这台机器不允许插件自己重启，所以：完全退出 Harness（托盘里也要退，确认任务管理器没有残留进程）再打开。刷新页面只换界面，换不掉宿主代码。')
                   : '有插件已经更新到新版本，但要重启 DSH 才生效：直接点上面的「重启 DSH」，或完全退出 Harness 再打开（重启后本面板会自动显示新版本号）。',
               )
             : null,
