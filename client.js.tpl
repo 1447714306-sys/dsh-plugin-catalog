@@ -84,6 +84,7 @@ window.__ModuleLoader__.load({
       '.pc-btn-primary:hover{border-color:color-mix(in srgb, var(--dsw-alias-label-primary,#111827) 62%, transparent);background:color-mix(in srgb, var(--dsw-alias-label-primary,#111827) 20%, transparent)}',
       '.pc-btn-primary:disabled{opacity:.6;cursor:default}',
       '.pc-banner-ok{border-color:color-mix(in srgb, var(--dsw-alias-state-success-primary,#15803d) 42%, transparent);background:color-mix(in srgb, var(--dsw-alias-state-success-primary,#15803d) 10%, transparent);color:inherit}',
+      '.pc-banner-warn{border-color:color-mix(in srgb, var(--dsw-alias-label-primary,#111827) 22%, transparent);background:color-mix(in srgb, var(--dsw-alias-label-primary,#111827) 6%, transparent);color:inherit}',
       '.pc-banner-bad{border-color:color-mix(in srgb, var(--dsw-alias-state-error-primary,#b42318) 42%, transparent);background:color-mix(in srgb, var(--dsw-alias-state-error-primary,#b42318) 10%, transparent);color:inherit}',
       '.pc-banner-note{opacity:.8;font-size:12px}',
       '.pc-download{margin:0 6px;color:var(--dsw-alias-brand-primary,#4d6bfe);text-decoration:underline;font-weight:600}',
@@ -314,6 +315,9 @@ function useUpdates() {
       var setVers = versPair[1]
       var en = enPair[0]
       var setEn = enPair[1]
+      var restartPair = React.useState({ running: false, asked: false, result: null, error: null })
+      var restart = restartPair[0]
+      var setRestart = restartPair[1]
 
       function openConfirm(name, mode, version) {
         var same = confirm && confirm.name === name && confirm.mode === mode && confirm.version === version
@@ -478,6 +482,23 @@ function useUpdates() {
               running: false,
               result: null,
               error: (body && body.error) || { code: 'unknown', diagnostic: '停用/启用失败' },
+            })
+          }
+        })
+      }
+
+      function runRestart() {
+        if (restart.running) return
+        setRestart({ running: true, asked: restart.asked, result: null, error: null })
+        postAction('/restart', { confirm: true }).then(function (body) {
+          if (body && body.ok) {
+            setRestart({ running: false, asked: false, result: body, error: null })
+          } else {
+            setRestart({
+              running: false,
+              asked: restart.asked,
+              result: null,
+              error: (body && body.error) || { code: 'unknown', diagnostic: '重启没有排上' },
             })
           }
         })
@@ -702,6 +723,25 @@ function useUpdates() {
                 },
                 exp.running ? '导出中…' : '一键导出到桌面',
               ),
+              restart.running
+                ? h('span', { className: 'pc-updnote' }, '重启中…')
+                : h(
+                    'button',
+                    {
+                      className: 'pc-btn',
+                      type: 'button',
+                      title: '重启 DSH 进程，让刚更新的插件真正生效',
+                      onClick: function () {
+                        setRestart({
+                          running: restart.running,
+                          asked: !restart.asked,
+                          result: restart.result,
+                          error: restart.error,
+                        })
+                      },
+                    },
+                    '重启 DSH',
+                  ),
             ),
           ),
           h(
@@ -784,6 +824,43 @@ function useUpdates() {
                     })
                     .join('、') +
                   '。要装回来请到「设置 → 插件」或插件市场重新安装。',
+              )
+            : null,
+          restart.asked && !restart.result
+            ? h(
+                'div',
+                { className: 'pc-banner pc-banner-warn' },
+                h('span', null, '现在重启 DSH？正在跑的会话与任务会中断，页面会断开，等它重新起来再刷新（一般几秒）。'),
+                h(
+                  'button',
+                  { className: 'pc-btn pc-btn-primary', type: 'button', onClick: runRestart, disabled: restart.running },
+                  restart.running ? '重启中…' : '确认重启',
+                ),
+                h(
+                  'button',
+                  {
+                    className: 'pc-btn',
+                    type: 'button',
+                    onClick: function () {
+                      setRestart({ running: restart.running, asked: false, result: restart.result, error: restart.error })
+                    },
+                  },
+                  '取消',
+                ),
+              )
+            : null,
+          restart.error
+            ? h(
+                'p',
+                { className: 'pc-banner pc-banner-bad' },
+                '重启没走通：' + (restart.error.diagnostic || restart.error.code) + '。可以手动退出 DSH 再启动。',
+              )
+            : null,
+          restart.result
+            ? h(
+                'p',
+                { className: 'pc-banner pc-banner-ok' },
+                '已安排重启：DSH 会退出，由后台助手重新拉起来；等页面能重新连上再刷新即可。',
               )
             : null,
           exp.error

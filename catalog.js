@@ -165,8 +165,8 @@ export const CURATED = {
   "dsh-plugin-catalog": {
     display: "插件清单",
     category: "维护与管理",
-    purpose: "插件清单：列出所有已装插件的作用、可用命令与用法、挂载项、调用次数与频率，就地检查更新/一键更新/启用停用/版本历史/回退/卸载，并一键导出到桌面的 Word 或 PDF；分类按加权打分，不再堆在「其他插件」；市场目录里有 tarball 时可一键「市场更新」；更新失败自动恢复原状并给出网络诊断",
-    how: "侧栏「插件清单」面板；或让模型用 plugin_catalog 工具（list/search/get/usage/updates/update/remove/export/versions/enable/disable），或在输入框敲 /plugin-catalog [包名 | updates | 大类名]。新装插件会自动补全作用与用法（现场起草 + 每 2 小时同步进手册）；市场更新走 /market-update（装市场 tarball，不比较 npm 版本）；每次更新前自动快照、失败回滚",
+    purpose: "本插件自己：侧栏「插件清单」面板，列出每个已安装插件的作用、用法、挂载项与被调用次数（按加权关键词自动分类，新装插件自动起草中文作用与「从哪进」的用法）；支持检查/更新/市场更新（失败自动恢复原状并给诊断）、版本历史与回退、启用停用、卸载，一键导出 Word/PDF 到桌面，并可在面板里重启 DSH 让更新立刻生效。",
+    how: "入口：左侧栏「插件清单」面板，或斜杠命令 /plugin-catalog [包名 | updates | 大类名]、整页清单 GET /dsh-plugin-catalog/page；工具 plugin_catalog 支持 list / categories / search / get / usage / updates / update（source=market 走市场兜底）/ remove / export / versions / enable / disable。更新完点顶栏「重启 DSH」即可生效。",
   },
   "dsh-plugin-wallpaper-engine": {
     display: "wallpaper-engine",

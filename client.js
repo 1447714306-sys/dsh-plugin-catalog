@@ -5,7 +5,7 @@ window.__ModuleLoader__.load({
     var h = React.createElement
     var PANEL_ID = 'dsh-plugin-catalog'
     var ENDPOINT = '/dsh-plugin-catalog'
-    var FALLBACK = {"updatedAt":"embedded","total":41,"categories":[{"name":"内容创作","count":5},{"name":"学术文献","count":3},{"name":"浏览器与视觉","count":7},{"name":"记忆与上下文","count":5},{"name":"界面与陪伴","count":4},{"name":"维护与管理","count":7},{"name":"开发与集成","count":10}],"plugins":[{"name":"@anysearch/anysearch-dsh","title":"@anysearch/anysearch-dsh","category":"开发与集成","purpose":"将 AnySearch 作为插件接入 DeepSeek Harness。无需改变 Harness 使用方式，即可通过原生 web_search 和 web_fetch 获得实时网页搜索、URL 清洗正文、垂直领域搜索和批…","how":"入口：不用点按钮，直接跟模型说要做的事，它会自动调用 anysearch_batch_search、anysearch_capabilities、anysearch_search","version":"0.1.8","curated":true},{"name":"@avengers233/dsh-desktop-control","title":"@avengers233/dsh-desktop-control","category":"浏览器与视觉","purpose":"让会话直接操控 Windows 桌面的鼠标和键盘，并能截图查看屏幕、用本地 OCR 找屏幕文字、读取 UIA 控件：移动、点击、拖拽、滚轮、输入文字、按快捷键、截图和批量动作","how":"入口：不用点按钮，直接跟模型说要做的事，它会自动调用 desktop_find、desktop_keyboard、desktop_mouse、desktop_screenshot 等 7 个","version":"1.4.2","curated":true},{"name":"avoid-ai-writing-cn","title":"avoid-ai-writing-cn","category":"内容创作","purpose":"清掉中文里的 AI 腔","how":"说「去掉 AI 味」，或「只标记」","version":"1.0.17","curated":true},{"name":"billion-context","title":"billion-context","category":"记忆与上下文","purpose":"长会话自动压缩，省 token","how":"自动生效；/acp 看状态，/acp-cache 对账","version":"0.1.216","curated":true},{"name":"dsh-context-compression-improved","title":"compression-improved","category":"记忆与上下文","purpose":"大文件先读骨架，按需取正文","how":"context_compression_probe → shallow → retrieve","version":"0.15.8","curated":true},{"name":"@michengai/dsh-archive-manager","title":"dsh-archive-manager","category":"维护与管理","purpose":"归档、恢复、收藏会话","how":"设置 → 归档会话","version":"1.5.0","curated":true},{"name":"dsh-better-sidebar","title":"dsh-better-sidebar","category":"界面与陪伴","purpose":"每个会话独立右栏：文件树、编辑器、变更","how":"右侧栏标签页；sidebar_open","version":"0.33.0","curated":true},{"name":"dsh-builtin-browser","title":"dsh-builtin-browser","category":"浏览器与视觉","purpose":"共享真实浏览器，人可随时接管","how":"设置 → 浏览器 装 bridge；dsh_browser_open","version":"1.0.1","curated":true},{"name":"dsh-cad","title":"dsh-cad","category":"开发与集成","purpose":"在 Web UI 中提供内嵌 3D/2D CAD 查看器与原生参数化建模工具族（OCCT 内核）","how":"工具：cad_assembly_connect、cad_assembly_drive、cad_assembly_explode、cad_assembly_info 等 45 个","version":"0.18.0","curated":true},{"name":"dsh-config-manager","title":"dsh-config-manager","category":"维护与管理","purpose":"配置备份、导入、迁移、同步","how":"设置 → 备份与迁移","version":"0.12.0","curated":true},{"name":"dsh-context","title":"dsh-context","category":"记忆与上下文","purpose":"看上下文用量、成本与构成","how":"侧栏「上下文洞察」；/context","version":"0.88.0","curated":true},{"name":"dsh-cost-meter","title":"dsh-cost-meter","category":"开发与集成","purpose":"费用计量：按会话统计 token 与成本，含各厂商余额与峰谷计价提醒","how":"入口：装好后在 DSH 界面里找它的面板（侧栏或设置里的分页），点开就用，没有工具与命令","version":"1.9.97","curated":true},{"name":"dsh-drawai","title":"dsh-drawai","category":"内容创作","purpose":"画 drawio 图；做视频（分镜、渲染、配音）","how":"右侧栏「DrawAI 画布」；diagram_apply / motion_render","version":"0.4.10","curated":true},{"name":"dsh-ego-browser","title":"dsh-ego-browser","category":"浏览器与视觉","purpose":"Agent 专用浏览器 + 实时观察窗","how":"ego_navigate → ego_snapshot → ego_click","version":"0.15.3","curated":true},{"name":"dsh-ffmpeg","title":"dsh-ffmpeg","category":"内容创作","purpose":"基于本机 FFmpeg 的音视频处理工具集：媒体探测、剪辑拼接、预设转码、字幕烧录、视频总览图与 GIF 导出","how":"入口：不用点按钮，直接跟模型说要做的事，它会自动调用 ffmpeg_adjust、ffmpeg_concat、ffmpeg_cut、ffmpeg_encode 等 11 个；README 里的用法：检查环境与放入素材：确认本机已安装 ffmpeg / ffprobe（可先问助手「检查一下 FFmpeg 环境能用吗」），将素材放进当前工作区","version":"0.7.21","curated":true},{"name":"@xmanrui/dsh-im","title":"dsh-im","category":"开发与集成","purpose":"接入微信、飞书、QQ、Telegram 等","how":"设置 → IM机器人；扫码绑定","version":"5.10.0","curated":true},{"name":"dsh-lit-fetch","title":"dsh-lit-fetch","category":"学术文献","purpose":"按 DOI/标题搜论文并下载 PDF","how":"search_papers → download_papers","version":"1.0.8","curated":true},{"name":"dsh-matlab-runner","title":"dsh-matlab-runner","category":"开发与集成","purpose":"右侧栏 MATLAB：写 .m、跑图形","how":"右侧栏 MATLAB；matlab_run","version":"0.2.4","curated":true},{"name":"dsh-memory-evolve","title":"dsh-memory-evolve","category":"记忆与上下文","purpose":"长期记忆、待办、技能管理、IM 通知","how":"memory / dtodo / de_channel_send；/advisor","version":"0.1.0","curated":true},{"name":"dsh-mobile-plugin","title":"dsh-mobile-plugin","category":"开发与集成","purpose":"把手机、平板接上这台电脑的 DSH：对话、文件转发、插件管理都在手上","how":"入口：不用点按钮，直接跟模型说要做的事，它会自动调用 dsh_feedback、dsh_workspace、extension_present、session_cleanup","version":"0.5.141","curated":true},{"name":"dsh-ocr-local","title":"dsh-ocr-local","category":"浏览器与视觉","purpose":"Local OCR fallback for DeepSeek Harness (Web): when the routed model cannot accept image…","how":"入口：不用点按钮，直接跟模型说要做的事，它会自动调用 ocr_image、ocr_setup","version":"0.5.1","curated":true},{"name":"dsh-ops","title":"dsh-ops","category":"开发与集成","purpose":"执行命令、查文件、搜内容","how":"ops_bash / ops_inspect_local_file / ops_grep","version":"0.5.7","curated":true},{"name":"dsh-origin-plugin","title":"dsh-origin-plugin","category":"开发与集成","purpose":"Drive OriginLab Origin scientific plotting from any AI via MCP - 62 tools: file import…","how":"README 里的用法：🚀 模型快速上手：本插件自带 DSH 原生 origin-plotting skill（安装后自动注册，；见下方「skill 速查」），模型画图前加载 skill 或调用 origin_help 即可秒懂用法，","version":"2.7.3","curated":true},{"name":"dsh-pet","title":"dsh-pet","category":"界面与陪伴","purpose":"桌面像素桌宠","how":"/pet 选形象，/chat 聊天，/balance 查余额","version":"0.4.9","curated":true},{"name":"dsh-plugin-zotero","title":"dsh-plugin-zotero","category":"学术文献","purpose":"在侧栏读 Zotero 文库与 PDF、做批注","how":"右侧栏「Zotero 文献库」；设置 → Zotero文献库","version":"1.7.1","curated":true},{"name":"dsh-ppt","title":"dsh-ppt","category":"内容创作","purpose":"做演示文稿：HTML 放映 + 可编辑 PPTX","how":"说「做一份…的 PPT」；ppt_create → ppt_render","version":"1.1.0","curated":true},{"name":"dsh-rewind-plugin","title":"dsh-rewind-plugin","category":"维护与管理","purpose":"回退对话，同时恢复工作区文件","how":"/rewind（别名 /undo）","version":"0.24.1","curated":true},{"name":"dsh-skill-hub","title":"dsh-skill-hub","category":"维护与管理","purpose":"技能浏览、搜索、启停、市场安装","how":"设置 → 技能中枢","version":"0.3.39","curated":true},{"name":"dsh-update-checker","title":"dsh-update-checker","category":"维护与管理","purpose":"检查主程序与插件更新","how":"顶部横幅；设置 → 更新检查","version":"1.7.3","curated":true},{"name":"dsh-vision-router","title":"dsh-vision-router","category":"浏览器与视觉","purpose":"给纯文本模型接上视觉能力","how":"设置 → Vision Router；vision_activate","version":"3.5.0","curated":true},{"name":"dsh-whale-widget","title":"dsh-whale-widget","category":"界面与陪伴","purpose":"右下角看余额与每轮消耗","how":"点右下角小鲸鱼刷新","version":"0.4.2","curated":true},{"name":"dsh-zotero-skill","title":"dsh-zotero-skill","category":"学术文献","purpose":"精读、翻译、对比、综述、引用追踪","how":"说「精读 Zotero 当前选中的论文」","version":"0.5.5","curated":true},{"name":"dshmarket","title":"dshmarket","category":"维护与管理","purpose":"插件市场：装插件、看更新","how":"插件 → 插件市场；/find-plugin「需求」","version":"1.85.1","curated":true},{"name":"@vectorize-io/hindsight-coding-agents","title":"hindsight","category":"记忆与上下文","purpose":"仓库级长期记忆页面，回答「为什么」","how":"hindsight_search_pages / hindsight_reflect","version":"0.9.0","curated":true},{"name":"lunheng-article-pipeline","title":"lunheng","category":"内容创作","purpose":"多 Agent 写深度长文（学术、商评、行研）","how":"/lunheng -draft「题目」；-status 看进度","version":"19.27.22","curated":true},{"name":"@liustack/modlens","title":"modlens","category":"浏览器与视觉","purpose":"读截图、照片、图表，转成文字与版式","how":"modlens_read_image（传路径或 URL）","version":"3.27.6","curated":true},{"name":"@liustack/modsearch","title":"modsearch","category":"浏览器与视觉","purpose":"网页与 X 搜索、读页面","how":"read_page / x_search","version":"5.10.17","curated":true},{"name":"dsh-plugin-wallpaper-engine","title":"wallpaper-engine","category":"界面与陪伴","purpose":"壁纸背景 + 液态玻璃外观","how":"设置 → Wallpaper Engine → 壁纸库","version":"1.4.3","curated":true},{"name":"dsh-plugin-catalog","title":"插件清单","category":"维护与管理","purpose":"插件清单：列出所有已装插件的作用、可用命令与用法、挂载项、调用次数与频率，就地检查更新/一键更新/启用停用/版本历史/回退/卸载，并一键导出到桌面的 Word 或 PDF；分类按加权打分，不再堆在「其他插件」；市场目录里有 tarball 时可一键「市场更新」；更新失败自动恢复原状并给出网络诊断","how":"侧栏「插件清单」面板；或让模型用 plugin_catalog 工具（list/search/get/usage/updates/update/remove/export/versions/enable/disable），或在输入框敲 /plugin-catalog [包名 | updates | 大类名]。新装插件会自动补全作用与用法（现场起草 + 每 2 小时同步进手册）；市场更新走 /market-update（装市场 tarball，不比较 npm 版本）；每次更新前自动快照、失败回滚","version":"0.11.0","curated":true},{"name":"dsh-windows-mcp","title":"桌面控制 · Windows-MCP","category":"开发与集成","purpose":"通过官方 MCP 客户端桥把 CursorTouch/Windows-MCP 接进 DSH，让 agent 能看屏幕、读无障碍树、点按输入、读写剪贴板、管进程与注册表——也就是「AI 直接操作这台 Windows」。","how":"设置 → 桌面控制 里先装 Python 依赖；重启 DSH 后输入框工具行会多出「AI 控制电脑」胶囊，点亮它才对本会话授权（按会话记账，换会话要重开）。工具以 mcp__windows__* 出现（Screenshot/Snapshot/Click/Type/Shortcut/Scroll/Clipboard/Process/Registry/Scrape）；默认排除 App、PowerShell、FileSystem。工具缺失时让模型调用 windows_mcp_doctor 查原因。","version":"0.2.11","curated":true},{"name":"dsh-agent-compare","title":"鲸挑细选 · Agent Compare","category":"开发与集成","purpose":"同一个需求并行生成 2–4 个实现（回答、文件或可预览的网页），各自在独立副本里跑检查与验收，再让你盲选或公开对比后一键采用某一版。","how":"输入框旁的 A|B 按钮把草稿变成 /ab 指令，或手动输入 `/ab --versions 2 -- 需求原文`（需求里带选项名时用 -- 隔开）；生成完成后在卡片里盲选/对比，再审查采用。右上角「比较记录」「使用教程」可看历史与流程。","version":"3.3.0","curated":true}],"extras":[]}
+    var FALLBACK = {"updatedAt":"embedded","total":41,"categories":[{"name":"内容创作","count":5},{"name":"学术文献","count":3},{"name":"浏览器与视觉","count":7},{"name":"记忆与上下文","count":5},{"name":"界面与陪伴","count":4},{"name":"维护与管理","count":7},{"name":"开发与集成","count":10}],"plugins":[{"name":"@anysearch/anysearch-dsh","title":"@anysearch/anysearch-dsh","category":"开发与集成","purpose":"将 AnySearch 作为插件接入 DeepSeek Harness。无需改变 Harness 使用方式，即可通过原生 web_search 和 web_fetch 获得实时网页搜索、URL 清洗正文、垂直领域搜索和批…","how":"入口：不用点按钮，直接跟模型说要做的事，它会自动调用 anysearch_batch_search、anysearch_capabilities、anysearch_search","version":"0.1.8","curated":true},{"name":"@avengers233/dsh-desktop-control","title":"@avengers233/dsh-desktop-control","category":"浏览器与视觉","purpose":"让会话直接操控 Windows 桌面的鼠标和键盘，并能截图查看屏幕、用本地 OCR 找屏幕文字、读取 UIA 控件：移动、点击、拖拽、滚轮、输入文字、按快捷键、截图和批量动作","how":"入口：不用点按钮，直接跟模型说要做的事，它会自动调用 desktop_find、desktop_keyboard、desktop_mouse、desktop_screenshot 等 7 个","version":"1.4.2","curated":true},{"name":"avoid-ai-writing-cn","title":"avoid-ai-writing-cn","category":"内容创作","purpose":"清掉中文里的 AI 腔","how":"说「去掉 AI 味」，或「只标记」","version":"1.0.17","curated":true},{"name":"billion-context","title":"billion-context","category":"记忆与上下文","purpose":"长会话自动压缩，省 token","how":"自动生效；/acp 看状态，/acp-cache 对账","version":"0.1.217","curated":true},{"name":"dsh-context-compression-improved","title":"compression-improved","category":"记忆与上下文","purpose":"大文件先读骨架，按需取正文","how":"context_compression_probe → shallow → retrieve","version":"0.15.8","curated":true},{"name":"@michengai/dsh-archive-manager","title":"dsh-archive-manager","category":"维护与管理","purpose":"归档、恢复、收藏会话","how":"设置 → 归档会话","version":"1.5.0","curated":true},{"name":"dsh-better-sidebar","title":"dsh-better-sidebar","category":"界面与陪伴","purpose":"每个会话独立右栏：文件树、编辑器、变更","how":"右侧栏标签页；sidebar_open","version":"0.33.0","curated":true},{"name":"dsh-builtin-browser","title":"dsh-builtin-browser","category":"浏览器与视觉","purpose":"共享真实浏览器，人可随时接管","how":"设置 → 浏览器 装 bridge；dsh_browser_open","version":"1.1.0","curated":true},{"name":"dsh-cad","title":"dsh-cad","category":"开发与集成","purpose":"在 Web UI 中提供内嵌 3D/2D CAD 查看器与原生参数化建模工具族（OCCT 内核）","how":"工具：cad_assembly_connect、cad_assembly_drive、cad_assembly_explode、cad_assembly_info 等 45 个","version":"0.18.0","curated":true},{"name":"dsh-config-manager","title":"dsh-config-manager","category":"维护与管理","purpose":"配置备份、导入、迁移、同步","how":"设置 → 备份与迁移","version":"0.12.0","curated":true},{"name":"dsh-context","title":"dsh-context","category":"记忆与上下文","purpose":"看上下文用量、成本与构成","how":"侧栏「上下文洞察」；/context","version":"0.88.0","curated":true},{"name":"dsh-cost-meter","title":"dsh-cost-meter","category":"开发与集成","purpose":"费用计量：按会话统计 token 与成本，含各厂商余额与峰谷计价提醒","how":"入口：装好后在 DSH 界面里找它的面板（侧栏或设置里的分页），点开就用，没有工具与命令","version":"1.9.97","curated":true},{"name":"dsh-drawai","title":"dsh-drawai","category":"内容创作","purpose":"画 drawio 图；做视频（分镜、渲染、配音）","how":"右侧栏「DrawAI 画布」；diagram_apply / motion_render","version":"0.4.10","curated":true},{"name":"dsh-ego-browser","title":"dsh-ego-browser","category":"浏览器与视觉","purpose":"Agent 专用浏览器 + 实时观察窗","how":"ego_navigate → ego_snapshot → ego_click","version":"0.15.3","curated":true},{"name":"dsh-ffmpeg","title":"dsh-ffmpeg","category":"内容创作","purpose":"基于本机 FFmpeg 的音视频处理工具集：媒体探测、剪辑拼接、预设转码、字幕烧录、视频总览图与 GIF 导出","how":"入口：不用点按钮，直接跟模型说要做的事，它会自动调用 ffmpeg_adjust、ffmpeg_concat、ffmpeg_cut、ffmpeg_encode 等 11 个；README 里的用法：检查环境与放入素材：确认本机已安装 ffmpeg / ffprobe（可先问助手「检查一下 FFmpeg 环境能用吗」），将素材放进当前工作区","version":"0.7.22","curated":true},{"name":"@xmanrui/dsh-im","title":"dsh-im","category":"开发与集成","purpose":"接入微信、飞书、QQ、Telegram 等","how":"设置 → IM机器人；扫码绑定","version":"5.10.0","curated":true},{"name":"dsh-lit-fetch","title":"dsh-lit-fetch","category":"学术文献","purpose":"按 DOI/标题搜论文并下载 PDF","how":"search_papers → download_papers","version":"1.0.8","curated":true},{"name":"dsh-matlab-runner","title":"dsh-matlab-runner","category":"开发与集成","purpose":"右侧栏 MATLAB：写 .m、跑图形","how":"右侧栏 MATLAB；matlab_run","version":"0.2.4","curated":true},{"name":"dsh-memory-evolve","title":"dsh-memory-evolve","category":"记忆与上下文","purpose":"长期记忆、待办、技能管理、IM 通知","how":"memory / dtodo / de_channel_send；/advisor","version":"0.1.0","curated":true},{"name":"dsh-mobile-plugin","title":"dsh-mobile-plugin","category":"开发与集成","purpose":"把手机、平板接上这台电脑的 DSH：对话、文件转发、插件管理都在手上","how":"入口：不用点按钮，直接跟模型说要做的事，它会自动调用 dsh_feedback、dsh_workspace、extension_present、session_cleanup","version":"0.5.141","curated":true},{"name":"dsh-ocr-local","title":"dsh-ocr-local","category":"浏览器与视觉","purpose":"Local OCR fallback for DeepSeek Harness (Web): when the routed model cannot accept image…","how":"入口：不用点按钮，直接跟模型说要做的事，它会自动调用 ocr_image、ocr_setup","version":"0.5.1","curated":true},{"name":"dsh-ops","title":"dsh-ops","category":"开发与集成","purpose":"执行命令、查文件、搜内容","how":"ops_bash / ops_inspect_local_file / ops_grep","version":"0.5.7","curated":true},{"name":"dsh-origin-plugin","title":"dsh-origin-plugin","category":"开发与集成","purpose":"Drive OriginLab Origin scientific plotting from any AI via MCP - 62 tools: file import…","how":"README 里的用法：🚀 模型快速上手：本插件自带 DSH 原生 origin-plotting skill（安装后自动注册，；见下方「skill 速查」），模型画图前加载 skill 或调用 origin_help 即可秒懂用法，","version":"2.7.3","curated":true},{"name":"dsh-pet","title":"dsh-pet","category":"界面与陪伴","purpose":"桌面像素桌宠","how":"/pet 选形象，/chat 聊天，/balance 查余额","version":"0.4.9","curated":true},{"name":"dsh-plugin-zotero","title":"dsh-plugin-zotero","category":"学术文献","purpose":"在侧栏读 Zotero 文库与 PDF、做批注","how":"右侧栏「Zotero 文献库」；设置 → Zotero文献库","version":"1.7.1","curated":true},{"name":"dsh-ppt","title":"dsh-ppt","category":"内容创作","purpose":"做演示文稿：HTML 放映 + 可编辑 PPTX","how":"说「做一份…的 PPT」；ppt_create → ppt_render","version":"1.1.4","curated":true},{"name":"dsh-rewind-plugin","title":"dsh-rewind-plugin","category":"维护与管理","purpose":"回退对话，同时恢复工作区文件","how":"/rewind（别名 /undo）","version":"0.25.0","curated":true},{"name":"dsh-skill-hub","title":"dsh-skill-hub","category":"维护与管理","purpose":"技能浏览、搜索、启停、市场安装","how":"设置 → 技能中枢","version":"0.3.39","curated":true},{"name":"dsh-update-checker","title":"dsh-update-checker","category":"维护与管理","purpose":"检查主程序与插件更新","how":"顶部横幅；设置 → 更新检查","version":"1.7.3","curated":true},{"name":"dsh-vision-router","title":"dsh-vision-router","category":"浏览器与视觉","purpose":"给纯文本模型接上视觉能力","how":"设置 → Vision Router；vision_activate","version":"3.5.0","curated":true},{"name":"dsh-whale-widget","title":"dsh-whale-widget","category":"界面与陪伴","purpose":"右下角看余额与每轮消耗","how":"点右下角小鲸鱼刷新","version":"0.4.2","curated":true},{"name":"dsh-zotero-skill","title":"dsh-zotero-skill","category":"学术文献","purpose":"精读、翻译、对比、综述、引用追踪","how":"说「精读 Zotero 当前选中的论文」","version":"0.5.5","curated":true},{"name":"dshmarket","title":"dshmarket","category":"维护与管理","purpose":"插件市场：装插件、看更新","how":"插件 → 插件市场；/find-plugin「需求」","version":"1.85.1","curated":true},{"name":"@vectorize-io/hindsight-coding-agents","title":"hindsight","category":"记忆与上下文","purpose":"仓库级长期记忆页面，回答「为什么」","how":"hindsight_search_pages / hindsight_reflect","version":"0.9.0","curated":true},{"name":"lunheng-article-pipeline","title":"lunheng","category":"内容创作","purpose":"多 Agent 写深度长文（学术、商评、行研）","how":"/lunheng -draft「题目」；-status 看进度","version":"19.27.22","curated":true},{"name":"@liustack/modlens","title":"modlens","category":"浏览器与视觉","purpose":"读截图、照片、图表，转成文字与版式","how":"modlens_read_image（传路径或 URL）","version":"3.27.6","curated":true},{"name":"@liustack/modsearch","title":"modsearch","category":"浏览器与视觉","purpose":"网页与 X 搜索、读页面","how":"read_page / x_search","version":"5.10.17","curated":true},{"name":"dsh-plugin-wallpaper-engine","title":"wallpaper-engine","category":"界面与陪伴","purpose":"壁纸背景 + 液态玻璃外观","how":"设置 → Wallpaper Engine → 壁纸库","version":"1.4.3","curated":true},{"name":"dsh-plugin-catalog","title":"插件清单","category":"维护与管理","purpose":"本插件自己：侧栏「插件清单」面板，列出每个已安装插件的作用、用法、挂载项与被调用次数（按加权关键词自动分类，新装插件自动起草中文作用与「从哪进」的用法）；支持检查/更新/市场更新（失败自动恢复原状并给诊断）、版本历史与回退、启用停用、卸载，一键导出 Word/PDF 到桌面，并可在面板里重启 DSH 让更新立刻生效。","how":"入口：左侧栏「插件清单」面板，或斜杠命令 /plugin-catalog [包名 | updates | 大类名]、整页清单 GET /dsh-plugin-catalog/page；工具 plugin_catalog 支持 list / categories / search / get / usage / updates / update（source=market 走市场兜底）/ remove / export / versions / enable / disable。更新完点顶栏「重启 DSH」即可生效。","version":"0.11.1","curated":true},{"name":"dsh-windows-mcp","title":"桌面控制 · Windows-MCP","category":"开发与集成","purpose":"通过官方 MCP 客户端桥把 CursorTouch/Windows-MCP 接进 DSH，让 agent 能看屏幕、读无障碍树、点按输入、读写剪贴板、管进程与注册表——也就是「AI 直接操作这台 Windows」。","how":"设置 → 桌面控制 里先装 Python 依赖；重启 DSH 后输入框工具行会多出「AI 控制电脑」胶囊，点亮它才对本会话授权（按会话记账，换会话要重开）。工具以 mcp__windows__* 出现（Screenshot/Snapshot/Click/Type/Shortcut/Scroll/Clipboard/Process/Registry/Scrape）；默认排除 App、PowerShell、FileSystem。工具缺失时让模型调用 windows_mcp_doctor 查原因。","version":"0.2.11","curated":true},{"name":"dsh-agent-compare","title":"鲸挑细选 · Agent Compare","category":"开发与集成","purpose":"同一个需求并行生成 2–4 个实现（回答、文件或可预览的网页），各自在独立副本里跑检查与验收，再让你盲选或公开对比后一键采用某一版。","how":"输入框旁的 A|B 按钮把草稿变成 /ab 指令，或手动输入 `/ab --versions 2 -- 需求原文`（需求里带选项名时用 -- 隔开）；生成完成后在卡片里盲选/对比，再审查采用。右上角「比较记录」「使用教程」可看历史与流程。","version":"3.3.0","curated":true}],"extras":[]}
 
     var CSS = [
       '.pc-root{box-sizing:border-box;height:100%;min-height:0;overflow-y:auto;padding:24px clamp(16px,3vw,40px) 48px;color:var(--dsw-alias-label-primary,#1a202c)}',
@@ -84,6 +84,7 @@ window.__ModuleLoader__.load({
       '.pc-btn-primary:hover{border-color:color-mix(in srgb, var(--dsw-alias-label-primary,#111827) 62%, transparent);background:color-mix(in srgb, var(--dsw-alias-label-primary,#111827) 20%, transparent)}',
       '.pc-btn-primary:disabled{opacity:.6;cursor:default}',
       '.pc-banner-ok{border-color:color-mix(in srgb, var(--dsw-alias-state-success-primary,#15803d) 42%, transparent);background:color-mix(in srgb, var(--dsw-alias-state-success-primary,#15803d) 10%, transparent);color:inherit}',
+      '.pc-banner-warn{border-color:color-mix(in srgb, var(--dsw-alias-label-primary,#111827) 22%, transparent);background:color-mix(in srgb, var(--dsw-alias-label-primary,#111827) 6%, transparent);color:inherit}',
       '.pc-banner-bad{border-color:color-mix(in srgb, var(--dsw-alias-state-error-primary,#b42318) 42%, transparent);background:color-mix(in srgb, var(--dsw-alias-state-error-primary,#b42318) 10%, transparent);color:inherit}',
       '.pc-banner-note{opacity:.8;font-size:12px}',
       '.pc-download{margin:0 6px;color:var(--dsw-alias-brand-primary,#4d6bfe);text-decoration:underline;font-weight:600}',
@@ -314,6 +315,9 @@ function useUpdates() {
       var setVers = versPair[1]
       var en = enPair[0]
       var setEn = enPair[1]
+      var restartPair = React.useState({ running: false, asked: false, result: null, error: null })
+      var restart = restartPair[0]
+      var setRestart = restartPair[1]
 
       function openConfirm(name, mode, version) {
         var same = confirm && confirm.name === name && confirm.mode === mode && confirm.version === version
@@ -478,6 +482,23 @@ function useUpdates() {
               running: false,
               result: null,
               error: (body && body.error) || { code: 'unknown', diagnostic: '停用/启用失败' },
+            })
+          }
+        })
+      }
+
+      function runRestart() {
+        if (restart.running) return
+        setRestart({ running: true, asked: restart.asked, result: null, error: null })
+        postAction('/restart', { confirm: true }).then(function (body) {
+          if (body && body.ok) {
+            setRestart({ running: false, asked: false, result: body, error: null })
+          } else {
+            setRestart({
+              running: false,
+              asked: restart.asked,
+              result: null,
+              error: (body && body.error) || { code: 'unknown', diagnostic: '重启没有排上' },
             })
           }
         })
@@ -702,6 +723,25 @@ function useUpdates() {
                 },
                 exp.running ? '导出中…' : '一键导出到桌面',
               ),
+              restart.running
+                ? h('span', { className: 'pc-updnote' }, '重启中…')
+                : h(
+                    'button',
+                    {
+                      className: 'pc-btn',
+                      type: 'button',
+                      title: '重启 DSH 进程，让刚更新的插件真正生效',
+                      onClick: function () {
+                        setRestart({
+                          running: restart.running,
+                          asked: !restart.asked,
+                          result: restart.result,
+                          error: restart.error,
+                        })
+                      },
+                    },
+                    '重启 DSH',
+                  ),
             ),
           ),
           h(
@@ -784,6 +824,43 @@ function useUpdates() {
                     })
                     .join('、') +
                   '。要装回来请到「设置 → 插件」或插件市场重新安装。',
+              )
+            : null,
+          restart.asked && !restart.result
+            ? h(
+                'div',
+                { className: 'pc-banner pc-banner-warn' },
+                h('span', null, '现在重启 DSH？正在跑的会话与任务会中断，页面会断开，等它重新起来再刷新（一般几秒）。'),
+                h(
+                  'button',
+                  { className: 'pc-btn pc-btn-primary', type: 'button', onClick: runRestart, disabled: restart.running },
+                  restart.running ? '重启中…' : '确认重启',
+                ),
+                h(
+                  'button',
+                  {
+                    className: 'pc-btn',
+                    type: 'button',
+                    onClick: function () {
+                      setRestart({ running: restart.running, asked: false, result: restart.result, error: restart.error })
+                    },
+                  },
+                  '取消',
+                ),
+              )
+            : null,
+          restart.error
+            ? h(
+                'p',
+                { className: 'pc-banner pc-banner-bad' },
+                '重启没走通：' + (restart.error.diagnostic || restart.error.code) + '。可以手动退出 DSH 再启动。',
+              )
+            : null,
+          restart.result
+            ? h(
+                'p',
+                { className: 'pc-banner pc-banner-ok' },
+                '已安排重启：DSH 会退出，由后台助手重新拉起来；等页面能重新连上再刷新即可。',
               )
             : null,
           exp.error

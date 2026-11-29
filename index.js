@@ -2674,6 +2674,86 @@ function registerCatalogCommand(ctx) {
   }
 }
 
+// --- restart -------------------------------------------------------------
+
+// The market owns the only vetted self-restart in this installation: it builds
+// the replacement argv, waits for the port to go quiet, respawns through a
+// detached helper and only then takes this process down. Reimplementing that
+// here would copy the subtle parts (asar entries, hidden Windows console, a
+// port that has not been released yet) and get them wrong, so the panel asks it
+// instead. Its endpoint is same-origin + loopback gated, which is exactly what
+// our own route has already checked by the time we call it.
+const MARKET_RESTART_ROUTE = '/dsh-market/restart'
+
+async function restartViaMarket(req) {
+  const host = String(req?.headers?.host || '').trim()
+  if (!/^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/iu.test(host)) {
+    return { ok: false, code: 'unknown-authority', diagnostic: '拿不到本机端口，没法调用重启通道' }
+  }
+  const origin = 'http://' + host
+  let response
+  try {
+    response = await fetch(origin + MARKET_RESTART_ROUTE, {
+      method: 'POST',
+      headers: { origin, 'content-type': 'application/json' },
+      body: '{}',
+      signal: AbortSignal.timeout(12000),
+    })
+  } catch {
+    return {
+      ok: false,
+      code: 'restart-unavailable',
+      diagnostic: '没有可用的重启通道（插件市场的 ' + MARKET_RESTART_ROUTE + ' 没有响应）。请手动退出 DSH 再启动。',
+    }
+  }
+  let body = null
+  try {
+    body = await response.json()
+  } catch {
+    body = null
+  }
+  if (!response.ok) {
+    const detail = body && body.error ? String(body.error) : 'HTTP ' + response.status
+    return { ok: false, code: 'restart-refused', status: response.status, diagnostic: '重启被拒绝：' + detail }
+  }
+  return { ok: true, port: host, scheduled: body }
+}
+
+async function handleRestart(req, res) {
+  if (!isLocalRequest(req)) {
+    sendJson(res, 403, JSON.stringify({ ok: false, error: { code: 'local-only', diagnostic: '重启只接受本机请求' } }))
+    return
+  }
+  let body = {}
+  try {
+    body = JSON.parse((await readBody(req)) || '{}')
+  } catch {
+    sendJson(res, 400, JSON.stringify({ ok: false, error: { code: 'bad-json', diagnostic: '请求体不是合法 JSON' } }))
+    return
+  }
+  if (!body || body.confirm !== true) {
+    sendJson(res, 400, JSON.stringify({ ok: false, error: { code: 'confirm-required', diagnostic: '重启必须先确认（confirm:true）' } }))
+    return
+  }
+  if (exportBusy || WRITE_INFLIGHT.size > 0) {
+    sendJson(res, 409, JSON.stringify({
+      ok: false,
+      error: { code: 'busy', diagnostic: '还有更新/卸载/导出在跑，等它结束再重启，否则会留下半装状态。' },
+    }))
+    return
+  }
+  const result = await restartViaMarket(req)
+  if (!result.ok) {
+    sendJson(res, 502, JSON.stringify({ ok: false, error: { code: result.code, diagnostic: result.diagnostic } }))
+    return
+  }
+  sendJson(res, 202, JSON.stringify({
+    ok: true,
+    scheduled: result.scheduled,
+    note: '重启已安排：DSH 会在约 1 秒后退出，由后台助手重新启动。等端口恢复后刷新页面即可。',
+  }))
+}
+
 function sendJson(res, status, body, method) {
   res.statusCode = status
   res.setHeader('content-type', 'application/json; charset=utf-8')
@@ -2732,6 +2812,17 @@ async function serve(req, res) {
         return
       }
       await handleExport(req, res)
+      return
+    }
+    if (pathname === `${ROUTE}/restart`) {
+      if (method !== 'POST') {
+        sendJson(res, 405, JSON.stringify({
+          ok: false,
+          error: { code: 'method-not-allowed', diagnostic: '重启只接受 POST' },
+        }))
+        return
+      }
+      await handleRestart(req, res)
       return
     }
     if (pathname === `${ROUTE}/toggle`) {
