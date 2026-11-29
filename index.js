@@ -2685,6 +2685,75 @@ function registerCatalogCommand(ctx) {
 // our own route has already checked by the time we call it.
 const MARKET_RESTART_ROUTE = '/dsh-market/restart'
 
+// 桌面版把重启权留给了启动器：`dshmarket` 在官方 desktop 分支里写死
+// allowRestart:false，所以 /dsh-market/restart 永远回 403 self-restart is
+// disabled for this host。插件自己 spawn 一个「等进程退出再拉起」的助手在
+// 桌面版上并不成立（宿主是 Electron 的子进程，被杀之后没人保证窗口还在），
+// 所以这里不再假装能重启：先问一次通道，再决定面板上给的是重启还是刷新。
+const LOOPBACK_AUTHORITY = /^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/iu
+
+async function restartCapability(req) {
+  const host = String(req?.headers?.host || '').trim()
+  if (!LOOPBACK_AUTHORITY.test(host)) {
+    return {
+      available: false,
+      reason: 'unknown-authority',
+      hint: '拿不到本机端口，无法判断这台机器能不能自己重启。',
+    }
+  }
+  const origin = 'http://' + host
+  let response
+  try {
+    response = await fetch(origin + MARKET_RESTART_ROUTE, {
+      method: 'POST',
+      // 故意给一个不匹配的 Origin：守卫顺序是 allowRestart -> debugger ->
+      // same-origin，所以这条请求一定在排期之前被挡下，不会真的重启。
+      headers: { origin: 'http://probe.invalid', 'content-type': 'application/json' },
+      body: '{}',
+      signal: AbortSignal.timeout(6000),
+    })
+  } catch {
+    return {
+      available: false,
+      reason: 'market-unreachable',
+      hint: '插件市场的重启通道没有响应。要生效只能手动退出 DSH 再启动。',
+    }
+  }
+  let body = null
+  try {
+    body = await response.json()
+  } catch {
+    body = null
+  }
+  const detail = body && body.error ? String(body.error) : 'HTTP ' + response.status
+  if (/self-restart is disabled/iu.test(detail)) {
+    return {
+      available: false,
+      reason: 'host-disabled',
+      detail,
+      hint: '这台机器（DSH 桌面版）不允许插件自己重启进程，插件市场也是同一个限制。要让插件的新版本真正生效，只能完全退出 Harness（托盘里也要退）再打开；刷新页面只换界面，不会加载新的宿主代码。',
+    }
+  }
+  if (/same-origin/iu.test(detail)) {
+    return { available: true, port: host, probe: detail }
+  }
+  return {
+    available: false,
+    reason: 'probe-inconclusive',
+    detail,
+    hint: '无法确认重启通道的状态，保守起见请手动退出 DSH 再启动。',
+  }
+}
+
+async function handleRestartStatus(req, res) {
+  if (!isLocalRequest(req)) {
+    sendJson(res, 403, JSON.stringify({ ok: false, error: { code: 'local-only', diagnostic: '只接受本机请求' } }))
+    return
+  }
+  const capability = await restartCapability(req)
+  sendJson(res, 200, JSON.stringify({ ok: true, ...capability, checkedAt: new Date().toISOString() }))
+}
+
 async function restartViaMarket(req) {
   const host = String(req?.headers?.host || '').trim()
   if (!/^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/iu.test(host)) {
@@ -2812,6 +2881,10 @@ async function serve(req, res) {
         return
       }
       await handleExport(req, res)
+      return
+    }
+    if (pathname === `${ROUTE}/restart.json`) {
+      await handleRestartStatus(req, res)
       return
     }
     if (pathname === `${ROUTE}/restart`) {

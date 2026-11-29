@@ -38,10 +38,10 @@
 - **「开关」行（点开卡片）**：显示这个插件当前是启用还是停用，并给一个「启用 / 停用」按钮。停用只是把它从 profile 的选择里去掉，**包文件不删**，重启后不再挂载；想用再点启用即可。
 - **「安装来源」行（点开卡片）**：把这个包在 profile 里的依赖声明原样写出来（如 `github:owner/repo#<commit>`、`link:../../../Desktop/ops`），并说明 git 固定提交的包不会自动更新、本地目录的包跟着源目录变。
 - **「版本历史」（点开卡片）**：向 npm 要这个包的全部已发布版本（最多列 40 个、面板显示前 12 个），标出当前版本、`latest` 与预发布；每个旧版本后面都有「装此版本」，点它走的是和更新同一条通道（先卸后装、失败自动恢复）。
-- **「重启 DSH」（顶部右侧）**：更新完插件宿主侧代码不会自己换，必须重启进程才生效——关窗口不等于退出（托盘/后台会留着旧进程）。点这个按钮出确认条，确认后宿主的 `POST /dsh-plugin-catalog/restart` 把重启转交给插件市场那套自重启（自己构造重启参数、等端口释放、由后台助手拉起来），页面会断开几秒，能连上再刷新即可。一次重启覆盖这一轮所有更新过的插件；有更新/卸载/导出在跑时会拒绝（409），免得留下半装状态。
+- **「重启 DSH」/「刷新页面」（顶部右侧）**：更新完插件宿主侧代码不会自己换，必须重启进程才生效——关窗口不等于退出（托盘/后台会留着旧进程）。这个按钮**先探测能力再决定文案**：面板挂载时读 `GET /dsh-plugin-catalog/restart.json`，它拿一个故意错配 Origin 的 POST 去问插件市场（守卫顺序 allowRestart → debugger → same-origin，所以一定在排期之前被挡下，不会真的重启）。回 `self-restart is disabled` 时说明这台机器（桌面版）把重启权留给启动器，按钮变成「刷新页面」，并写明刷新换不掉宿主代码；回 `same-origin` 拒绝才说明守卫已过、能自重启，按钮是「重启 DSH」，确认后 `POST /dsh-plugin-catalog/restart` 转交市场那套自重启（页面断开几秒，能连上再刷新即可）。一次重启覆盖这一轮所有更新过的插件；有更新/卸载/导出在跑时 409。
 - **一键导出到桌面（顶部右侧）**：选 Word 或 PDF，点一下就把「当前清单」写成文件（**只写你选的那一种**：选 PDF 时中间的 Word 走系统临时目录，转完即删），**落在桌面**（`%USERPROFILE%\Desktop`，中文/OneDrive 桌面也认），文件名 `DeepSeek Harness 插件使用清单-<时间戳>.docx`（同名 `.pdf` 紧随其后）；结果行给出大小、页数、**文件的完整路径**（带「复制路径」按钮）与「下载一份」链接——文件本来就已经写在那个目录里，点「下载一份」只是让浏览器再存到它自己的下载目录（通常是系统的「下载」文件夹）。同一时刻只允许一次导出，连点会得到 `export-busy`，不会一次堆出一串文件。PDF 依靠 DSH 自带的那套 LibreOffice，找不到时自动只给 Word 并说明原因。
 
-面板数据来自宿主侧路由 `/dsh-plugin-catalog`（JSON，只读），更新检查走 `/dsh-plugin-catalog/updates.json`（`?force=1` 跳过缓存），使用统计走 `/dsh-plugin-catalog/usage.json`（`?force=1` 跳过缓存），更新执行走 `POST /dsh-plugin-catalog/update`、卸载走 `POST /dsh-plugin-catalog/remove`、启用/停用走 `POST /dsh-plugin-catalog/toggle`（`{ name, enabled, confirm: true }`，都要 `confirm: true`，且只接受本机回环地址）；版本历史走 `GET /dsh-plugin-catalog/versions.json?name=<包名>`；另有一个不依赖面板席位的独立清单页 `GET /dsh-plugin-catalog/page`（整页 HTML，可打印/存 PDF）。重启走 `POST /dsh-plugin-catalog/restart`（`confirm: true`；本机回环 + 同源，转发给插件市场的自重启通道，有更新/卸载/导出在跑时 409），导出走 `POST /dsh-plugin-catalog/export`（`format: 'docx' | 'pdf'`、`confirm: true`；同一时刻只跑一次，忙时 429 `export-busy`），下载走 `GET /dsh-plugin-catalog/export/download?file=<文件名>`（只肯发导出目录里的 `.docx` / `.pdf`）。读取路由不可用时面板会显示内置快照并提示原因，不会白屏。
+面板数据来自宿主侧路由 `/dsh-plugin-catalog`（JSON，只读），更新检查走 `/dsh-plugin-catalog/updates.json`（`?force=1` 跳过缓存），使用统计走 `/dsh-plugin-catalog/usage.json`（`?force=1` 跳过缓存），更新执行走 `POST /dsh-plugin-catalog/update`、卸载走 `POST /dsh-plugin-catalog/remove`、启用/停用走 `POST /dsh-plugin-catalog/toggle`（`{ name, enabled, confirm: true }`，都要 `confirm: true`，且只接受本机回环地址）；版本历史走 `GET /dsh-plugin-catalog/versions.json?name=<包名>`；另有一个不依赖面板席位的独立清单页 `GET /dsh-plugin-catalog/page`（整页 HTML，可打印/存 PDF）。重启能力探测走 `GET /dsh-plugin-catalog/restart.json`（面板据此切换按钮文案），重启走 `POST /dsh-plugin-catalog/restart`（`confirm: true`；本机回环 + 同源，转发给插件市场的自重启通道，有更新/卸载/导出在跑时 409），导出走 `POST /dsh-plugin-catalog/export`（`format: 'docx' | 'pdf'`、`confirm: true`；同一时刻只跑一次，忙时 429 `export-busy`），下载走 `GET /dsh-plugin-catalog/export/download?file=<文件名>`（只肯发导出目录里的 `.docx` / `.pdf`）。读取路由不可用时面板会显示内置快照并提示原因，不会白屏。
 
 ## 模型工具
 
@@ -74,6 +74,17 @@
 - `/plugin-catalog`：不打开面板也能查清单。`/plugin-catalog` 给总数、各大类计数与使用排行前三；`/plugin-catalog updates` 给可更新列表；`/plugin-catalog dsh-ppt` 给单个插件的详情（版本、状态、挂载项、使用）；`/plugin-catalog 浏览器与视觉` 给某一类。
 - 面板席位（`sidebar.panellist`）是 DSH 未公开的扩展点，万一哪天挪走，命令与 `GET /dsh-plugin-catalog/page` 这两个入口仍然可用：前者在对话里出结果，后者是一整页可打印的清单。
 
+## 桌面版为什么没有「重启」
+
+插件市场的重启路由在官方 desktop 分支里被写死 `allowRestart: false`（`dshmarket/lib/index.js:365`），因为桌面宿主是 Electron 的子进程，生命周期属于启动器；插件把它杀掉再由后台助手拉起，并不能保证窗口与启动器状态正确。所以对「更新后要生效」，桌面版只有一条正路：**完全退出再打开**。
+
+刷新页面能做什么、不能做什么：
+
+- 能：立刻加载新的 `client.js`（面板、按钮、文案），纯前端改动刷一下就生效；
+- 不能：宿主侧的路由、工具、斜杠命令是进程启动时注册进 cordis 的，刷新不会重新 import 它们。插件更新绝大多数都含宿主侧文件，所以「刷新代替重启」只在纯前端改动时成立。
+
+本插件的做法是把边界讲清楚：探测失败时按钮是「刷新页面」，同时说明「刷新页面只换界面，换不掉宿主代码」，并把「完全退出（托盘也要退）」写进横幅，而不是让用户点一个注定 403 的按钮。
+
 ## 边界
 
 - **精编说明是构建时写好的**，覆盖制作这份插件时已知的插件；以后新装的插件仍会被扫描出来，显示版本与元数据描述，并自动摘 README 用法，只是没有精编的一句话「怎么用」。
@@ -83,7 +94,8 @@
 - **更新失败会自动恢复原状（宿主的 remove-then-install 失败后不会自己回滚）**：更新前把包目录复制到 `os.tmpdir()/dsh-plugin-catalog-backup-<包名>-<时间戳>`，并记下它在 profile 的 `dependencies` 规格、是否在 `bundles` 里、当前版本；宿主报告 `failed` 时把目录拷回、把这两处声明写回 profile，面板显示「已自动恢复原状（插件文件、profile 声明），插件还是原来的版本」。成功则删掉备份。
 - **失败会给一句人话诊断**：解析宿主的安装输出，命中 `fetch failed` / `ETIMEDOUT` / `ECONNRESET` / `ENOTFOUND` 时直接指出「本机访问 github.com 不通（DNS 被污染或网络抖动）」，并点出 profile 里还有几个远程规格依赖受影响，建议改用本地 tarball 或先修网络——这比只显示 `operation-error` 有用得多。
 - **导出不依赖任何第三方库**：`.docx` 是本插件自己按 OOXML 拼的（`docx.js`，含手写 ZIP），PDF 才借 DSH 安装目录里的 `@deepseek-ai/libreoffice-kit`。导出的文件只是快照，不改任何插件或 profile；重新导出即刷新。
-- 重启不自建一套机制：宿主只是把请求转给插件市场的 `/dsh-market/restart`（它已经把 asar 入口、隐藏控制台、端口未释放时的 EADDRINUSE、supervisor 检测这些都处理过）。市场不在或该路由没响应时如实报「没有可用的重启通道」，让用户手动退出再启动，而不是自己 spawn 一个半成品。
+- 重启不自建一套机制：宿主只是把请求转给插件市场的 `/dsh-market/restart`（它已经把 asar 入口、隐藏控制台、端口未释放时的 EADDRINUSE、supervisor 检测这些都处理过）。市场不在或该路由没响应时如实报「没有可用的重启通道」。
+- **桌面版没有插件可用的重启通道**：`dshmarket` 在官方 desktop 分支（`lib/index.js:365`）写死 `allowRestart: false`——桌面宿主的生命周期属于启动器，插件杀掉 Electron 的子进程再自己拉起不是它该做的事。所以本插件不承诺重启：探测到 `self-restart is disabled` 就把按钮降级成「刷新页面」，并在文本里写清「刷新换不掉宿主代码」，不给必然失败的按钮。
 - 导出只写桌面（或调用方显式指定的 `dir`）；下载路由只肯发桌面与旧的 `~/.dsh/exports/plugin-catalog/` 里的 `.docx` / `.pdf`，路径穿越一律 400。
 - 因此能更新的只有 `pluginManager` 判定可更新的包（registry 安装的第三方 profile 依赖，且清单里有 semver 版本）：随装自带的、`link:`/`file:` 本地开发的、git 固定提交的，卡片上没有普通的「更新」按钮——本插件自己是本地开发包，故不参与自我更新。
 - **例外只有市场通道**：只要市场目录里该包登记了 `tarball`，就有「市场更新」按钮（git/本地包也一样，因为它装的是市场给的 tarball，不查 npm 版本）。没有 tarball 的市场条目不给按钮，并在工具里说明「只能等作者发布或走 npm」。

@@ -318,6 +318,9 @@ function useUpdates() {
       var restartPair = React.useState({ running: false, asked: false, result: null, error: null })
       var restart = restartPair[0]
       var setRestart = restartPair[1]
+      var restartCapPair = React.useState({ loaded: false, available: false, reason: '', hint: '' })
+      var restartCap = restartCapPair[0]
+      var setRestartCap = restartCapPair[1]
 
       function openConfirm(name, mode, version) {
         var same = confirm && confirm.name === name && confirm.mode === mode && confirm.version === version
@@ -485,6 +488,36 @@ function useUpdates() {
             })
           }
         })
+      }
+
+      React.useEffect(function () {
+        var alive = true
+        fetch(ENDPOINT + '/restart.json', { headers: { accept: 'application/json' } })
+          .then(function (res) {
+            return res.json()
+          })
+          .then(function (body) {
+            if (!alive || !body || typeof body !== 'object') return
+            setRestartCap({
+              loaded: true,
+              available: Boolean(body.available),
+              reason: String(body.reason || ''),
+              hint: String(body.hint || ''),
+            })
+          })
+          .catch(function () {
+            if (!alive) return
+            setRestartCap({ loaded: true, available: false, reason: 'probe-failed', hint: '' })
+          })
+        return function () {
+          alive = false
+        }
+      }, [])
+
+      function reloadPage() {
+        if (typeof window !== 'undefined' && window.location && typeof window.location.reload === 'function') {
+          window.location.reload()
+        }
       }
 
       function runRestart() {
@@ -730,8 +763,14 @@ function useUpdates() {
                     {
                       className: 'pc-btn',
                       type: 'button',
-                      title: '重启 DSH 进程，让刚更新的插件真正生效',
+                      title: restartCap.loaded && !restartCap.available
+                        ? '这台机器不允许插件自己重启：刷新只换界面，宿主代码要退出 DSH 再打开才会重新加载'
+                        : '重启 DSH 进程，让刚更新的插件真正生效',
                       onClick: function () {
+                        if (restartCap.loaded && !restartCap.available) {
+                          reloadPage()
+                          return
+                        }
                         setRestart({
                           running: restart.running,
                           asked: !restart.asked,
@@ -740,7 +779,7 @@ function useUpdates() {
                         })
                       },
                     },
-                    '重启 DSH',
+                    restartCap.loaded && !restartCap.available ? '刷新页面' : '重启 DSH',
                   ),
             ),
           ),
@@ -806,7 +845,9 @@ function useUpdates() {
             ? h(
                 'p',
                 { className: 'pc-banner' },
-                '有插件已经更新到新版本，但要重启 DSH 才生效：完全退出 Harness 再打开即可（重启后本面板会自动显示新版本号）。',
+                restartCap.loaded && !restartCap.available
+                  ? '有插件已经更新到新版本，但要重启 DSH 才生效。这台机器不允许插件自己重启，所以：完全退出 Harness（托盘里也要退，确认任务管理器没有残留进程）再打开，面板会自动显示新版本号。刷新页面只换界面，换不掉宿主代码。'
+                  : '有插件已经更新到新版本，但要重启 DSH 才生效：直接点上面的「重启 DSH」，或完全退出 Harness 再打开（重启后本面板会自动显示新版本号）。',
               )
             : null,
           removedNames.length > 0

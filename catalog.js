@@ -166,7 +166,7 @@ export const CURATED = {
     display: "插件清单",
     category: "维护与管理",
     purpose: "本插件自己：侧栏「插件清单」面板，列出每个已安装插件的作用、用法、挂载项与被调用次数（按加权关键词自动分类，新装插件自动起草中文作用与「从哪进」的用法）；支持检查/更新/市场更新（失败自动恢复原状并给诊断）、版本历史与回退、启用停用、卸载，一键导出 Word/PDF 到桌面，并可在面板里重启 DSH 让更新立刻生效。",
-    how: "入口：左侧栏「插件清单」面板，或斜杠命令 /plugin-catalog [包名 | updates | 大类名]、整页清单 GET /dsh-plugin-catalog/page；工具 plugin_catalog 支持 list / categories / search / get / usage / updates / update（source=market 走市场兜底）/ remove / export / versions / enable / disable。更新完点顶栏「重启 DSH」即可生效。",
+    how: "入口：左侧栏「插件清单」面板，或斜杠命令 /plugin-catalog [包名 | updates | 大类名]、整页清单 GET /dsh-plugin-catalog/page；工具 plugin_catalog 支持 list / categories / search / get / usage / updates / update（source=market 走市场兜底）/ remove / export / versions / enable / disable。更新完点顶栏「重启 DSH」即可生效。；重启按钮先探测本机能力：桌面版不允许插件自重启，按钮显示为「刷新页面」并说明刷新换不掉宿主代码",
   },
   "dsh-plugin-wallpaper-engine": {
     display: "wallpaper-engine",
