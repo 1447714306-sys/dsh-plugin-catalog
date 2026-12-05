@@ -165,7 +165,7 @@ export const CURATED = {
   "dsh-plugin-catalog": {
     display: "插件清单",
     category: "维护与管理",
-    purpose: "在 DSH 侧栏面板里列出已安装插件：作用、怎么用、挂载项、调用次数与使用频率；可就地更新/一键更新（口径与插件市场一致：24 小时新版本等待期内会标注可装时间）、一键回退与版本历史、启用/停用、卸载，失败自动恢复，还能一键导出到桌面的 Word/PDF。",
+    purpose: "在 DSH 侧栏面板里列出已安装插件：作用、怎么用、挂载项、调用次数与使用频率；可就地更新/一键更新（口径与插件市场一致：24 小时等待期内的版本按不可更新处理、不展示）、一键回退与版本历史、启用/停用、卸载，失败自动恢复，还能一键导出到桌面的 Word/PDF。",
     how: "侧栏「插件清单」面板：搜索/排序、检查更新、更新、回退、启停、卸载、一键导出到桌面（Word/PDF）；也能在输入框用 /plugin-catalog [包名 | updates | 大类名] 查，或打开 /dsh-plugin-catalog/page 看整页清单；模型侧用 plugin_catalog（list/categories/search/get/usage/updates/update/remove/export/versions/enable/disable）。",
   },
   "dsh-plugin-wallpaper-engine": {

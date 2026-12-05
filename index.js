@@ -1093,7 +1093,13 @@ export async function checkUpdates({ force = false } = {}) {
       const entry = await releaseTimes(item.name, force)
       item.wait = waitOf(policy, entry.times, item.name, item.latest)
       if (item.wait && item.wait.held) {
-        item.note = `插件市场同样暂不提示：这一版还在 ${Math.round(policy.minutes / 60)} 小时新版本等待期内，${localStamp(item.wait.readyAt)} 之后可装`
+        // 与插件市场同口径：还在新版本等待期内的版本不算「可更新」，
+        // 这样「只看可更新」和一键更新都只会出现真正能装的版本。
+        item.held = true
+        item.pendingVersion = item.latest
+        item.pendingReadyAt = item.wait.readyAt
+        item.hasUpdate = false
+        item.note = `v${item.latest} 已发布，但还在 ${Math.round(policy.minutes / 60)} 小时新版本等待期内（${localStamp(item.wait.readyAt)} 后可装）；插件市场同样暂不提示，到点这里会自动出现。`
       }
       return item
     },
@@ -1119,6 +1125,7 @@ export async function checkUpdates({ force = false } = {}) {
     }
   }
   const outdated = items.filter((item) => item.hasUpdate)
+  const waiting = items.filter((item) => item.held)
   const marketable = items.filter((item) => item.marketUpdate)
   return {
     checkedAt: new Date().toISOString(),
@@ -1126,8 +1133,8 @@ export async function checkUpdates({ force = false } = {}) {
     registry: REGISTRY,
     total: items.length,
     outdated: outdated.length,
-    ready: outdated.filter((item) => !(item.wait && item.wait.held)).length,
-    held: outdated.filter((item) => item.wait && item.wait.held).length,
+    ready: outdated.length,
+    held: waiting.length,
     releaseWindow: { minutes: releaseWaitPolicy().minutes, source: releaseWaitPolicy().source },
     market: market ? { count: market.size, error: marketCache.error } : null,
     marketable: marketable.length,
@@ -2031,14 +2038,16 @@ async function run(args) {
     const outdated = report.items.filter((item) => item.hasUpdate)
     const local = report.items.filter((item) => item.source === 'local' || item.source === 'none')
     const lines = [
-      `插件更新检查：${report.total} 个插件，可更新 ${report.outdated} 个（其中 ${report.ready ?? report.outdated} 个现在就能装，${report.held ?? 0} 个还在新版本等待期内；数据源 ${report.registry}，缓存 ${report.ttlHours} 小时）。`,
+      `插件更新检查：${report.total} 个插件，可更新 ${report.outdated} 个` +
+        (report.held ? `（另有 ${report.held} 个已发布新版本但还在等待期，按插件市场的口径不算可更新，暂不提示）` : '') +
+        `；数据源 ${report.registry}，缓存 ${report.ttlHours} 小时。`,
       '',
     ]
     if (outdated.length === 0) {
       lines.push('- 没有发现可更新的插件。')
     } else {
       for (const item of outdated) {
-        const wait = item.wait && item.wait.held ? `（等待期内，${localStamp(item.wait.readyAt)} 后可装；插件市场同样暂不提示）` : ''
+        const wait = item.held ? `（等待期内，${localStamp(item.pendingReadyAt || item.wait.readyAt)} 后可装；插件市场同样暂不提示）` : ''
         lines.push(`- **${item.title}**（\`${item.name}\`）：v${item.installed} → v${item.latest}${wait}`)
       }
     }

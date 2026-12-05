@@ -591,12 +591,15 @@ function useUpdates() {
         return Boolean(info && info.wait && info.wait.held)
       }
 
-      var readyUpdates = updatable.filter(function (item) {
-        return !isHeld(updateByName[item.name])
-      })
-      var heldUpdates = updatable.filter(function (item) {
-        return isHeld(updateByName[item.name])
-      })
+      var readyUpdates = updatable
+      // 宿主按插件市场的口径把等待期内的版本标成不可更新（hasUpdate false）：
+      // 它们只出现在状态行的提示里，不进「只看可更新」，也不会被一键更新带上。
+      var heldUpdates =
+        report && Array.isArray(report.items)
+          ? report.items.filter(function (item) {
+              return item.held
+            })
+          : []
 
       var removedNames = Object.keys(upd.results).filter(function (name) {
         var hit = upd.results[name]
@@ -744,12 +747,18 @@ function useUpdates() {
                       className: 'pc-held',
                       title: heldUpdates
                         .map(function (item) {
-                          const info = updateByName[item.name] || {}
-                          return (item.title || item.name) + ' v' + info.latest + '：' + stampText((info.wait || {}).readyAt) + ' 之后可装'
+                          return (
+                            (item.title || item.name) +
+                            ' v' +
+                            (item.pendingVersion || item.latest) +
+                            '：' +
+                            stampText(item.pendingReadyAt || (item.wait || {}).readyAt) +
+                            ' 之后才可装'
+                          )
                         })
                         .join('\n'),
                     },
-                    '另有 ' + heldUpdates.length + ' 个在等待期内',
+                    heldUpdates.length + ' 个等待期内',
                   )
                 : null,
               h(
@@ -879,6 +888,7 @@ function useUpdates() {
                   { className: 'pc-updnote' },
                   '更新检查：' +
                     (updateCount > 0 ? updateCount + ' 个插件有新版本' : '都已是最新（或没有发布源）') +
+                    (heldUpdates.length > 0 ? '（另有 ' + heldUpdates.length + ' 个已发布但仍在等待期，暂不提示）' : '') +
                     ' · ' +
                     stampText(report.checkedAt) +
                     ' · 对比 npm registry，结果缓存 ' +
@@ -1068,14 +1078,10 @@ function useUpdates() {
                             ? h(
                                 'span',
                                 {
-                                  className: 'pc-upd' + (isHeld(updateByName[item.name]) ? ' pc-upd-held' : ''),
-                                  title: isHeld(updateByName[item.name])
-                                    ? '还在新版本等待期内：' + stampText((updateByName[item.name].wait || {}).readyAt) + ' 之后可装（插件市场同样暂不提示）'
-                                    : '可以就地更新到 v' + updateByName[item.name].latest,
+                                  className: 'pc-upd',
+                                  title: '可以就地更新到 v' + updateByName[item.name].latest,
                                 },
-                                '可更新 v' +
-                                  updateByName[item.name].latest +
-                                  (isHeld(updateByName[item.name]) ? '（等待期内）' : ''),
+                                '可更新 v' + updateByName[item.name].latest,
                               )
                             : null,
                           item.title && item.title !== item.name ? h('span', { className: 'pc-pkg' }, item.name) : null,
@@ -1086,11 +1092,7 @@ function useUpdates() {
                                   className: 'pc-updbtn',
                                   type: 'button',
                                   disabled: upd.running,
-                                  title: isHeld(updateByName[item.name])
-                                    ? '这一版还在新版本等待期内，装可能被 pnpm 拦下；失败会自动回滚。' +
-                                      stampText((updateByName[item.name].wait || {}).readyAt) +
-                                      ' 之后更稳'
-                                    : '就地更新到 v' + (updateByName[item.name].latest || ''),
+                                  title: '就地更新到 v' + (updateByName[item.name].latest || ''),
                                   onClick: function (event) {
                                     event.stopPropagation()
                                     openConfirm(item.name, 'update')
@@ -1444,15 +1446,19 @@ function useUpdates() {
                                         updateByName[item.name].latest +
                                         '（当前 v' +
                                         updateByName[item.name].installed +
-                                        '）——点卡片上方的「更新」按钮就地升级，走宿主 pluginManager：先卸载再装精确版本，失败自动回滚，通常要重启 DSH 才生效' +
-                                        (isHeld(updateByName[item.name])
-                                          ? '；注意这一版还在新版本等待期内（插件市场同样暂不提示），' +
-                                            stampText((updateByName[item.name].wait || {}).readyAt) +
-                                            ' 之后装更稳'
-                                          : '')
-                                      : updateByName[item.name].source === 'npm'
-                                        ? '已是最新（npm v' + (updateByName[item.name].latest || '—') + '）'
-                                        : updateByName[item.name].note,
+                                        '）——点卡片上方的「更新」按钮就地升级，走宿主 pluginManager：先卸载再装精确版本，失败自动回滚，通常要重启 DSH 才生效'
+                                      : updateByName[item.name].held
+                                        ? 'v' +
+                                          (updateByName[item.name].pendingVersion || updateByName[item.name].latest || '—') +
+                                          ' 已发布，但还在新版本等待期（按插件市场的口径不算可更新）：' +
+                                          stampText(
+                                            updateByName[item.name].pendingReadyAt ||
+                                              (updateByName[item.name].wait || {}).readyAt,
+                                          ) +
+                                          ' 之后会自动出现，到时再点「更新」'
+                                        : updateByName[item.name].source === 'npm'
+                                          ? '已是最新（npm v' + (updateByName[item.name].latest || '—') + '）'
+                                          : updateByName[item.name].note,
                                   )
                                 : null,
                               h(

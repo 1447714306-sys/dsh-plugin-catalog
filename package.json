@@ -1,8 +1,8 @@
 {
   "name": "dsh-plugin-catalog",
-  "version": "0.11.4",
+  "version": "0.11.5",
   "type": "module",
-  "description": "DeepSeek Harness 插件清单：侧栏面板列出已安装插件的作用、用法、挂载项、调用次数与使用频率；就地更新/一键更新（与插件市场同口径的新版本等待期）、一键回退与版本历史、启用/停用、卸载；更新失败自动恢复；一键导出到桌面的 Word/PDF。",
+  "description": "DeepSeek Harness 插件清单：侧栏面板列出已安装插件的作用、用法、挂载项、调用次数与使用频率；就地更新/一键更新（与插件市场同口径：新版本等待期内按不可更新处理、不展示）、一键回退与版本历史、启用/停用、卸载；更新失败自动恢复；一键导出到桌面的 Word/PDF。",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
