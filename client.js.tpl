@@ -40,6 +40,9 @@ window.__ModuleLoader__.load({
       '.pc-name{font-size:13.5px;font-weight:600}',
       '.pc-ver{font-size:11px;padding:1px 6px;border-radius:6px;border:1px solid var(--dsw-alias-border-l2,#d0d5dd);color:var(--dsw-alias-label-secondary,#667085)}',
       '.pc-upd{font-size:11px;padding:1px 6px;border-radius:6px;border:1px solid var(--dsw-alias-state-success-primary,#15803d);color:var(--dsw-alias-state-success-primary,#15803d)}',
+      '.pc-upd-held{border-color:color-mix(in srgb, var(--dsw-alias-label-primary,#111827) 32%, transparent);color:var(--dsw-alias-label-secondary,#667085)}',
+      '.pc-held{font-size:11px;line-height:18px;color:var(--dsw-alias-label-secondary,#667085);margin-left:6px}',
+      '.pc-holdnote{font-size:12px;line-height:18px;margin:6px 0 0;padding:6px 10px;border-radius:8px;background:color-mix(in srgb, var(--dsw-alias-label-primary,#111827) 6%, transparent);color:var(--dsw-alias-label-secondary,#667085)}',
       '.pc-upto{font-size:11px;padding:1px 6px;border-radius:6px;color:var(--dsw-alias-label-secondary,#667085)}',
       '.pc-toggle{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--dsw-alias-label-secondary,#4a5568);cursor:pointer;user-select:none}',
       '.pc-toggle input{margin:0}',
@@ -580,6 +583,21 @@ function useUpdates() {
           })
         : []
 
+      // A release younger than the profile's fresh-release window is one the market
+      // does not offer either (pnpm minimumReleaseAge, 24h by default). Count those
+      // separately: one-click must not walk into a pnpm refusal, and the card has to
+      // say when the version becomes installable.
+      function isHeld(info) {
+        return Boolean(info && info.wait && info.wait.held)
+      }
+
+      var readyUpdates = updatable.filter(function (item) {
+        return !isHeld(updateByName[item.name])
+      })
+      var heldUpdates = updatable.filter(function (item) {
+        return isHeld(updateByName[item.name])
+      })
+
       var removedNames = Object.keys(upd.results).filter(function (name) {
         var hit = upd.results[name]
         return hit && hit.mode === 'remove' && hit.ok
@@ -709,16 +727,31 @@ function useUpdates() {
                   className: 'pc-btn',
                   type: 'button',
                   onClick: function () {
-                    runUpdates(updatable)
+                    runUpdates(readyUpdates)
                   },
-                  disabled: upd.running || updatable.length === 0,
+                  disabled: upd.running || readyUpdates.length === 0,
                 },
                 upd.running
                   ? '更新中…'
-                  : updatable.length > 0
-                    ? '一键更新（' + updatable.length + ' 个）'
+                  : readyUpdates.length > 0
+                    ? '一键更新（' + readyUpdates.length + ' 个）'
                     : '一键更新',
               ),
+              heldUpdates.length > 0
+                ? h(
+                    'span',
+                    {
+                      className: 'pc-held',
+                      title: heldUpdates
+                        .map(function (item) {
+                          const info = updateByName[item.name] || {}
+                          return (item.title || item.name) + ' v' + info.latest + '：' + stampText((info.wait || {}).readyAt) + ' 之后可装'
+                        })
+                        .join('\n'),
+                    },
+                    '另有 ' + heldUpdates.length + ' 个在等待期内',
+                  )
+                : null,
               h(
                 'button',
                 {
@@ -1032,7 +1065,18 @@ function useUpdates() {
                           item.version ? h('span', { className: 'pc-ver' }, 'v' + item.version) : null,
                           flat && item.category ? h('span', { className: 'pc-cat' }, item.category) : null,
                           updateByName[item.name] && updateByName[item.name].hasUpdate
-                            ? h('span', { className: 'pc-upd' }, '可更新 v' + updateByName[item.name].latest)
+                            ? h(
+                                'span',
+                                {
+                                  className: 'pc-upd' + (isHeld(updateByName[item.name]) ? ' pc-upd-held' : ''),
+                                  title: isHeld(updateByName[item.name])
+                                    ? '还在新版本等待期内：' + stampText((updateByName[item.name].wait || {}).readyAt) + ' 之后可装（插件市场同样暂不提示）'
+                                    : '可以就地更新到 v' + updateByName[item.name].latest,
+                                },
+                                '可更新 v' +
+                                  updateByName[item.name].latest +
+                                  (isHeld(updateByName[item.name]) ? '（等待期内）' : ''),
+                              )
                             : null,
                           item.title && item.title !== item.name ? h('span', { className: 'pc-pkg' }, item.name) : null,
                           updateByName[item.name] && updateByName[item.name].hasUpdate
@@ -1042,6 +1086,11 @@ function useUpdates() {
                                   className: 'pc-updbtn',
                                   type: 'button',
                                   disabled: upd.running,
+                                  title: isHeld(updateByName[item.name])
+                                    ? '这一版还在新版本等待期内，装可能被 pnpm 拦下；失败会自动回滚。' +
+                                      stampText((updateByName[item.name].wait || {}).readyAt) +
+                                      ' 之后更稳'
+                                    : '就地更新到 v' + (updateByName[item.name].latest || ''),
                                   onClick: function (event) {
                                     event.stopPropagation()
                                     openConfirm(item.name, 'update')
@@ -1395,7 +1444,12 @@ function useUpdates() {
                                         updateByName[item.name].latest +
                                         '（当前 v' +
                                         updateByName[item.name].installed +
-                                        '）——点卡片上方的「更新」按钮就地升级，走宿主 pluginManager：先卸载再装精确版本，失败自动回滚，通常要重启 DSH 才生效'
+                                        '）——点卡片上方的「更新」按钮就地升级，走宿主 pluginManager：先卸载再装精确版本，失败自动回滚，通常要重启 DSH 才生效' +
+                                        (isHeld(updateByName[item.name])
+                                          ? '；注意这一版还在新版本等待期内（插件市场同样暂不提示），' +
+                                            stampText((updateByName[item.name].wait || {}).readyAt) +
+                                            ' 之后装更稳'
+                                          : '')
                                       : updateByName[item.name].source === 'npm'
                                         ? '已是最新（npm v' + (updateByName[item.name].latest || '—') + '）'
                                         : updateByName[item.name].note,

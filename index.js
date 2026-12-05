@@ -872,6 +872,124 @@ async function npmVersions(name, force = false) {
   return entry
 }
 
+// --- release wait -----------------------------------------------------------
+// The market hides a package whose newest release is younger than the profile's
+// fresh-release window (pnpm `minimumReleaseAge`, 24h unless configured) and only
+// offers it once it ages out — or immediately when the exact version is listed in
+// `minimumReleaseAgeExclude`. Comparing raw `dist-tags.latest` (what this panel used
+// to do) therefore reported updates the market stays quiet about, and clicking one
+// could end in pnpm's ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION. Follow the same policy
+// and say why a version is not offered yet.
+const RELEASE_WAIT_DEFAULT_MIN = 1440
+const releaseTimeCache = new Map()
+let releaseWaitCache = { key: '', value: null }
+
+function workspaceFile() {
+  const root = resolveProfileRoot()
+  return root ? path.join(root, 'pnpm-workspace.yaml') : null
+}
+
+function releaseWaitPolicy() {
+  const file = workspaceFile()
+  let text = ''
+  let key = 'missing'
+  try {
+    if (file && fs.existsSync(file)) {
+      text = fs.readFileSync(file, 'utf8')
+      const st = fs.statSync(file)
+      key = `${st.mtimeMs}:${st.size}`
+    }
+  } catch {
+    key = 'unreadable'
+  }
+  const envKey = Object.keys(process.env).find(
+    (name) => /minimum[-_]?release[-_]?age/iu.test(name) && /^\d+$/u.test(String(process.env[name] ?? '').trim()),
+  )
+  key += `|${envKey || ''}`
+  if (releaseWaitCache.value && releaseWaitCache.key === key) return releaseWaitCache.value
+  let minutes = null
+  if (envKey) minutes = Number(process.env[envKey])
+  if (minutes === null) {
+    const m = /^[ \t]*minimumReleaseAge[ \t]*:[ \t]*(\d+)[ \t]*$/mu.exec(text)
+    if (m) minutes = Number(m[1])
+  }
+  const source = minutes !== null ? (envKey ? 'env' : 'workspace') : 'default'
+  if (minutes === null) minutes = RELEASE_WAIT_DEFAULT_MIN
+  const excluded = new Map()
+  const block =
+    /^minimumReleaseAgeExclude:[ \t]*\r?\n((?:(?:[ \t]+[^\r\n]*|[ \t]*#[^\r\n]*)\r?\n?|\r?\n)*)/mu.exec(text)
+  if (block) {
+    for (const line of block[1].split(/\r?\n/u)) {
+      const item = /^[ \t]*-[ \t]*(.+)$/u.exec(line)
+      if (!item) continue
+      const cleaned = item[1].replace(/^['"]|['"]$/gu, '').trim()
+      const at = cleaned.lastIndexOf('@')
+      if (at <= 0) continue
+      const name = cleaned.slice(0, at)
+      const versions = cleaned
+        .slice(at + 1)
+        .split('||')
+        .map((value) => value.trim())
+        .filter((value) => SEMVER.test(value))
+      if (versions.length === 0) continue
+      const set = excluded.get(name) || new Set()
+      for (const version of versions) set.add(version)
+      excluded.set(name, set)
+    }
+  }
+  const value = { minutes, source, excluded }
+  releaseWaitCache = { key, value }
+  return value
+}
+
+/** Publish timestamps for one package; the abbreviated packument has no `time`. */
+async function releaseTimes(name, force = false) {
+  const key = String(name)
+  const hit = releaseTimeCache.get(key)
+  if (!force && hit && Date.now() - hit.at < UPDATE_TTL_MS) return hit
+  const entry = { at: Date.now(), times: {}, error: null }
+  try {
+    const res = await fetch(`${REGISTRY}/${key.replace('/', '%2F')}`, {
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(9000),
+    })
+    if (!res.ok) entry.error = `npm registry HTTP ${res.status}`
+    else {
+      const doc = await res.json()
+      if (doc && typeof doc.time === 'object' && doc.time) entry.times = doc.time
+    }
+  } catch (error) {
+    entry.error = String(error?.message || error)
+  }
+  releaseTimeCache.set(key, entry)
+  return entry
+}
+
+function waitOf(policy, times, name, version) {
+  if (!version) return null
+  const set = policy.excluded.get(String(name))
+  const released = times ? times[version] : null
+  const publishedAt = released ? Date.parse(released) : NaN
+  const excluded = Boolean(set && set.has(version))
+  const base = { excluded, windowMinutes: policy.minutes, publishedAt: null, readyAt: null, held: false }
+  if (!Number.isFinite(publishedAt)) return excluded ? base : null
+  const readyAt = publishedAt + policy.minutes * 60000
+  return {
+    ...base,
+    publishedAt: new Date(publishedAt).toISOString(),
+    readyAt: new Date(readyAt).toISOString(),
+    held: readyAt > Date.now() && !excluded,
+  }
+}
+
+function localStamp(iso) {
+  const when = Date.parse(iso)
+  if (!Number.isFinite(when)) return '未知'
+  const d = new Date(when)
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
 async function versionReport(name, force = false) {
   const row = joined().rows.find((item) => item.name === name) || null
   if (!row) return { ok: false, error: { code: 'unknown-plugin', diagnostic: 'profile 里没有这个插件' } }
@@ -967,6 +1085,19 @@ export async function checkUpdates({ force = false } = {}) {
     item.hasUpdate = Boolean(entry.version && item.installed && compareVersions(entry.version, item.installed) > 0)
     return item
   })
+  const policy = releaseWaitPolicy()
+  await mapLimit(
+    items.filter((item) => item.source === 'npm' && item.hasUpdate),
+    4,
+    async (item) => {
+      const entry = await releaseTimes(item.name, force)
+      item.wait = waitOf(policy, entry.times, item.name, item.latest)
+      if (item.wait && item.wait.held) {
+        item.note = `插件市场同样暂不提示：这一版还在 ${Math.round(policy.minutes / 60)} 小时新版本等待期内，${localStamp(item.wait.readyAt)} 之后可装`
+      }
+      return item
+    },
+  )
   const market = await marketIndex(force).catch(() => null)
   if (market) {
     for (const item of items) {
@@ -995,6 +1126,9 @@ export async function checkUpdates({ force = false } = {}) {
     registry: REGISTRY,
     total: items.length,
     outdated: outdated.length,
+    ready: outdated.filter((item) => !(item.wait && item.wait.held)).length,
+    held: outdated.filter((item) => item.wait && item.wait.held).length,
+    releaseWindow: { minutes: releaseWaitPolicy().minutes, source: releaseWaitPolicy().source },
     market: market ? { count: market.size, error: marketCache.error } : null,
     marketable: marketable.length,
     items,
@@ -1897,13 +2031,16 @@ async function run(args) {
     const outdated = report.items.filter((item) => item.hasUpdate)
     const local = report.items.filter((item) => item.source === 'local' || item.source === 'none')
     const lines = [
-      `插件更新检查：${report.total} 个插件，可更新 ${report.outdated} 个（数据源 ${report.registry}，缓存 ${report.ttlHours} 小时）。`,
+      `插件更新检查：${report.total} 个插件，可更新 ${report.outdated} 个（其中 ${report.ready ?? report.outdated} 个现在就能装，${report.held ?? 0} 个还在新版本等待期内；数据源 ${report.registry}，缓存 ${report.ttlHours} 小时）。`,
       '',
     ]
     if (outdated.length === 0) {
       lines.push('- 没有发现可更新的插件。')
     } else {
-      for (const item of outdated) lines.push(`- **${item.title}**（\`${item.name}\`）：v${item.installed} → v${item.latest}`)
+      for (const item of outdated) {
+        const wait = item.wait && item.wait.held ? `（等待期内，${localStamp(item.wait.readyAt)} 后可装；插件市场同样暂不提示）` : ''
+        lines.push(`- **${item.title}**（\`${item.name}\`）：v${item.installed} → v${item.latest}${wait}`)
+      }
     }
     if (local.length > 0) {
       lines.push('', `无发布源、未参与对比（${local.length}）：${local.map((item) => item.name).join('、')}`)

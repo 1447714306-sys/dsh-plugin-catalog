@@ -48,7 +48,7 @@
 | `search` | 关键词搜（与面板同一套字段） |
 | `get` | 单个插件的完整信息 |
 | `usage` | 使用统计排行 + 口径说明 |
-| `updates` | 对比 npm registry 的最新版本（缓存 6 小时，`force` 跳缓存） |
+| `updates` | 对比 npm registry 的最新版本（缓存 6 小时，`force` 跳缓存）；与插件市场同口径：还在 24 小时新版本等待期内的版本会注明「等待期内」和可装时间 |
 | `update` | 更新一个插件（要 `confirm: true`） |
 | `remove` | 卸载一个插件（要 `confirm: true`） |
 \1
