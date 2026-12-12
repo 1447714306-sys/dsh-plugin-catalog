@@ -15,7 +15,7 @@ export const CURATED = {
   "@anysearch/anysearch-dsh": {
     display: "@anysearch/anysearch-dsh",
     category: "开发与集成",
-    purpose: "将 AnySearch 作为插件接入 DeepSeek Harness。无需改变 Harness 使用方式，即可通过原生 web_search 和 web_fetch 获得实时网页搜索、URL 清洗正文、垂直领域搜索和批…",
+    purpose: "将 AnySearch 作为插件接入 DSH，原生 web_search 与 web_fetch 即可拿到实时网页搜索与清洗后的正文；另加垂直搜索、批量搜索与能力查询工具",
     how: "入口：不用点按钮，直接跟模型说要做的事，它会自动调用 anysearch_batch_search、anysearch_capabilities、anysearch_search",
   },
   "@avengers233/dsh-desktop-control": {
@@ -53,12 +53,6 @@ export const CURATED = {
     category: "内容创作",
     purpose: "清掉中文里的 AI 腔",
     how: "说「去掉 AI 味」，或「只标记」",
-  },
-  "billion-context": {
-    display: "billion-context",
-    category: "记忆与上下文",
-    purpose: "长会话自动压缩，省 token",
-    how: "自动生效；/acp 看状态，/acp-cache 对账",
   },
   "dsh-better-sidebar": {
     display: "dsh-better-sidebar",
@@ -165,7 +159,7 @@ export const CURATED = {
   "dsh-plugin-catalog": {
     display: "插件清单",
     category: "维护与管理",
-    purpose: "在 DSH 侧栏面板里列出已安装插件：作用、怎么用、挂载项、调用次数与使用频率；可就地更新/一键更新（口径与插件市场一致：24 小时等待期内的版本按不可更新处理、不展示）、一键回退与版本历史、启用/停用、卸载，失败自动恢复，还能一键导出到桌面的 Word/PDF。",
+    purpose: "在 DSH 侧栏面板里列出已安装插件：作用、怎么用、挂载项、调用次数与使用频率；可就地更新/一键更新（更新前自动临时停用、装完自动重新启用，避免「插件正在使用中」而失败），一键回退与版本历史、启用/停用、卸载，失败自动恢复，还能一键导出到桌面的 Word/PDF。",
     how: "侧栏「插件清单」面板：搜索/排序、检查更新、更新、回退、启停、卸载、一键导出到桌面（Word/PDF）；也能在输入框用 /plugin-catalog [包名 | updates | 大类名] 查，或打开 /dsh-plugin-catalog/page 看整页清单；模型侧用 plugin_catalog（list/categories/search/get/usage/updates/update/remove/export/versions/enable/disable）。",
   },
   "dsh-plugin-wallpaper-engine": {

@@ -733,6 +733,8 @@ function useUpdates() {
                     runUpdates(readyUpdates)
                   },
                   disabled: upd.running || readyUpdates.length === 0,
+                  title:
+                    '逐个更新：每个插件会先被临时停用，装完自动重新启用；全部完成后需要完全退出 DSH 再打开才生效',
                 },
                 upd.running
                   ? '更新中…'
@@ -1175,12 +1177,14 @@ function useUpdates() {
                                 confirm.mode === 'remove'
                                   ? '它会从 profile 的依赖与 bundles 声明里删除、包文件一并删掉，它注册的工具、命令和面板入口立刻消失。这里没有撤销按钮——要回来得重新安装。'
                                   : confirm.mode === 'rollback'
-                                    ? '它会把当前版本卸载、装回这个旧版本，装失败自动恢复；多数情况要重启 DSH 才生效。'
+                                    ? '它会把当前版本卸载、装回这个旧版本。装之前会先把 ' +
+                                      (item.title || item.name) +
+                                      ' 临时停用（宿主才肯卸掉正在使用的旧版本），装完自动重新启用；失败会恢复原状。装好之后要完全退出 DSH 再打开才生效。'
                                     : confirm.mode === 'disable'
                                       ? '它会从 profile 的选择里去掉，重启后不再挂载；包文件不会删，随时可以再启用。'
                                       : confirm.mode === 'market'
                                         ? '它会直接装插件市场目录里登记的 tarball（不查 npm 版本），装失败会自动恢复原状；装好之后多数情况要重启 DSH 才生效。'
-                                      : '它会先卸载当前版本再装新版，装失败会自动回滚；装好之后多数情况要重启 DSH 才生效。',
+                                      : '它会先**把这个插件临时停用**（宿主才肯卸载正在使用的旧版本），期间它的工具、命令与面板入口会短暂消失；装完会自动重新启用。装失败会恢复原状与启用状态。新版本要完全退出 DSH 再打开才生效。',
                               ),
                               h(
                                 'div',
@@ -1273,6 +1277,9 @@ function useUpdates() {
                         upd.results[item.name] && upd.results[item.name].diagnosis
                           ? h('p', { className: 'pc-updnote' }, upd.results[item.name].diagnosis)
                           : null,
+                        upd.results[item.name] && upd.results[item.name].affected
+                          ? h('p', { className: 'pc-updnote' }, upd.results[item.name].affected)
+                          : null,
                         upd.results[item.name] && upd.results[item.name].mode !== 'rollback'
                           ? h(
                               'p',
@@ -1296,7 +1303,16 @@ function useUpdates() {
                                     (upd.results[item.name].from || '?') +
                                     ' → v' +
                                     (upd.results[item.name].to || '?') +
-                                    (upd.results[item.name].application === 'restart-required' ? '，重启 DSH 后生效' : '，已生效')
+                                    (upd.results[item.name].deactivated
+                                      ? upd.results[item.name].reactivated
+                                        ? '（更新期间已临时停用，现已重新启用）'
+                                        : '（更新期间已临时停用，还没能重新启用——请到「设置 → 插件」里勾回）'
+                                      : '') +
+                                    (upd.results[item.name].application === 'restart-required'
+                                      ? upd.results[item.name].autoRestart
+                                        ? '，正在自动重启 DSH'
+                                        : '，完全退出 DSH 再打开后生效'
+                                      : '，已生效')
                                   : '更新失败（' +
                                     ((upd.results[item.name].error && upd.results[item.name].error.code) || 'unknown') +
                                     '）' +

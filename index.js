@@ -2149,7 +2149,7 @@ async function run(args) {
       return [
         viaMarket
           ? `从插件市场更新 ${name || '（未指定插件）'} 是写操作：它会取市场目录（https://awesome-dsh-plugin.com/plugins.json）里登记的 tarball 直接安装，不比较 npm 版本；装失败会自动恢复原状，通常需要重启 DSH 才生效。`
-          : `更新 ${name || '（未指定插件）'}${version ? ` 到 v${version}` : ''} 是写操作：它会经由宿主的 pluginManager 卸载旧版本、安装新版本，失败时自动恢复原状，并通常需要重启 DSH 才生效。`,
+          : `更新 ${name || '（未指定插件）'}${version ? ` 到 v${version}` : ''} 是写操作：它会先把这个插件临时停用（宿主才肯卸掉正在使用的旧版本），期间它的工具、命令、面板入口会短暂不可用；装完自动重新启用。失败会恢复原状与启用状态，成功后通常需要重启 DSH 才生效。`,
         viaMarket
           ? '确认后把 name、source="market"、confirm=true 一起传再调用一次（面板里的「市场更新」按钮就是走这条通道）。'
           : '确认后把 confirm=true 一起传再调用一次（面板里的「更新」按钮就是走这条通道）。',
@@ -2170,6 +2170,13 @@ async function run(args) {
     await bundlesInfo(true)
     const summary = await performUpdate(name, version, { spec })
     const lines = [`更新 ${name}：v${summary.from || '?'} → v${summary.to || version}`]
+    if (summary.deactivated) {
+      lines.push(
+        summary.reactivated
+          ? '更新期间临时停用了这个插件，现已重新启用。'
+          : '更新期间临时停用了这个插件，但没能重新启用——请到「设置 → 插件」里勾回，否则下次启动它不会挂载。',
+      )
+    }
     if (summary.ok) {
       lines.push(
         summary.application === 'restart-required'
@@ -2188,6 +2195,7 @@ async function run(args) {
           ? `已自动恢复原状（${summary.restored.join('、')}），插件还是原来的版本，没有少东西；重启 DSH 后仍会挂载。`
           : '宿主没有留下可恢复的现场，请用 action="list" 确认这个插件是否还在，必要时重新安装。',
       )
+      if (summary.affected) lines.push('', summary.affected)
       if (summary.diagnosis) lines.push('', summary.diagnosis)
     }
     if (summary.warnings && summary.warnings.length > 0) {
@@ -2348,16 +2356,82 @@ async function performUpdate(name, version, options = {}) {
   WRITE_INFLIGHT.add(name)
   const requestId = `catalog-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
   const snapshot = snapshotPackage(name)
+
+  // Turning the bundle off first is what makes the host able to unload it. Its own
+  // update path is remove-then-install, and the removal refuses while a loader fiber
+  // of this plugin is still alive (`bundle-in-use` — what users see as「插件正在使用中」).
+  // Deselecting it persists in the profile manifests and asks the host to reload, so
+  // the removal that follows has a chance to succeed. We put the selection back after
+  // the files are in place, so the next boot mounts the new version.
+  const canToggle = typeof pm.setBundleEnabled === 'function'
+  let wasEnabled = false
+  if (canToggle) {
+    await bundlesInfo(false)
+    const info = bundlesCache.map.get(name)
+    // 宿主没给 enabled 时，退回 profile 的 bundles 声明：在里面就算启用。
+    wasEnabled = info ? info.enabled === true : profileBundles().includes(name)
+  }
+  let deactivated = false
+  const deactivate = async (forceCycle = false) => {
+    if (!canToggle || !wasEnabled) return false
+    try {
+      // 重试时先把选择加回去再拿掉：两次写 manifest 才能让宿主再走一次 reload，
+      // 单次「已经停用」的 setBundleEnabled(false) 会因为状态没变而直接返回。
+      if (forceCycle) {
+        await pm.setBundleEnabled(name, true)
+        await bundlesInfo(true)
+        deactivated = false
+      }
+      await pm.setBundleEnabled(name, false)
+      deactivated = true
+      await bundlesInfo(true)
+      return true
+    } catch {
+      return false
+    }
+  }
+  const reactivate = async () => {
+    if (!canToggle || !wasEnabled || !deactivated) return false
+    try {
+      await pm.setBundleEnabled(name, true)
+      await bundlesInfo(true)
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  const attempt = async () =>
+    spec ? pm.installBundle(spec, { requestId }) : pm.updateBundle(name, version, { requestId })
+
+  await deactivate()
   try {
-    const result = spec
-      ? await pm.installBundle(spec, { requestId })
-      : await pm.updateBundle(name, version, { requestId })
+    let result = await attempt()
+    let summary = updateSummary(result)
+    // A live fiber can survive the first reload; a second deselect forces the host to
+    // reconcile again, and that is often enough. Only retried for the in-use refusals,
+    // never for a failed install (that one already left its own state behind).
+    const inUse = (input) => {
+      const code = input?.error?.code || ''
+      return code === 'bundle-in-use' || code === 'stop-profile'
+    }
+    if (!summary.ok && inUse(summary)) {
+      await deactivate(true)
+      await new Promise((resolve) => setTimeout(resolve, 400))
+      result = await attempt()
+      summary = updateSummary(result)
+    }
     updateCache.delete(name)
     readmeCache.clear()
     await bundlesInfo(true)
-    const summary = updateSummary(result)
     if (!summary.ok || String(summary.application) === 'failed') {
       const restored = restoreSnapshot(snapshot)
+      const restoredSelection = await reactivate()
+      const code = summary.error?.code || ''
+      const affected = inUse(summary)
+        ? '这个插件正被运行中的会话使用，宿主连「先卸载再装」都不肯做（bundle-in-use）。已经把它恢复成原样；' +
+          '可以先完全退出 DSH 再打开，回到面板点更新——那时候它没有在跑，就能装。'
+        : ''
       return {
         name,
         from: result?.from || row.version || '',
@@ -2366,9 +2440,14 @@ async function performUpdate(name, version, options = {}) {
         warnings: Array.isArray(result?.warnings) ? result.warnings : [],
         ...summary,
         restored,
+        restoredSelection,
+        deactivated,
+        reactivated: restoredSelection,
+        affected,
         diagnosis: diagnoseFailure(summary.output, name),
       }
     }
+    const reactivated = await reactivate()
     dropSnapshot(snapshot)
     return {
       name,
@@ -2378,15 +2457,24 @@ async function performUpdate(name, version, options = {}) {
       warnings: Array.isArray(result?.warnings) ? result.warnings : [],
       ...summary,
       restored: [],
+      restoredSelection: reactivated,
+      deactivated,
+      reactivated,
+      affected: '',
       diagnosis: '',
     }
   } catch (error) {
     const restored = restoreSnapshot(snapshot)
+    const restoredSelection = await reactivate()
     return {
       ok: false,
       name,
       error: { code: 'thrown', diagnostic: String(error?.message || error) },
       restored,
+      restoredSelection,
+      deactivated,
+      reactivated: restoredSelection,
+      affected: '',
       diagnosis: diagnoseFailure(String(error?.message || error), name),
     }
   } finally {
@@ -2637,7 +2725,26 @@ async function handleUpdate(req, res, options = {}) {
   }
   await bundlesInfo(true)
   const summary = await performUpdate(name, version, { spec })
-  sendJson(res, summary.ok ? 200 : summary.error?.code === 'unknown-plugin' ? 404 : 500, JSON.stringify(summary))
+  const body = { ...summary }
+  // 更新后要让新代码生效就得重启进程。这台机器允许插件自重启时才真的去排期，
+  // 而且排在响应之后 900ms：面板先拿到结果，进程再退，用户不会看到请求悬挂。
+  if (summary.ok && summary.application === 'restart-required') {
+    const capability = await restartCapability(req)
+    if (capability.available) {
+      setTimeout(() => {
+        restartViaMarket(req).catch(() => {})
+      }, 900)
+      body.autoRestart = true
+      body.restartHint = 'DSH 会在约 1 秒后自动重启；页面断开几秒，回来再刷新即可。'
+    } else {
+      body.autoRestart = false
+      body.restartHint = capability.hint
+    }
+  } else if (summary.ok) {
+    body.autoRestart = false
+    body.restartHint = ''
+  }
+  sendJson(res, summary.ok ? 200 : summary.error?.code === 'unknown-plugin' ? 404 : 500, JSON.stringify(body))
 }
 
 function escapeHtml(value) {
