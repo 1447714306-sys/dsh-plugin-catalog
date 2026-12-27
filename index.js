@@ -700,7 +700,7 @@ const updateCache = new Map()
 // Updating is a write operation, so it goes through the Host's own plugin manager
 // (`pluginManager.updateBundle`) instead of shelling out to pnpm ourselves: that
 // service already owns removal, install, restore-on-failure and restart semantics.
-const managerHolder = { pm: null }
+const managerHolder = { pm: null, ctx: null, hmr: false }
 // Updating and removing both rewrite the profile manifest, so one package may hold
 // only one of them at a time: the manager's own install lock would reject the second.
 const WRITE_INFLIGHT = new Set()
@@ -713,6 +713,22 @@ const PACKAGE_NAME = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/iu
 const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9a-z.-]+)?(?:\+[0-9a-z.-]+)?$/iu
 
 function capturePluginManager(ctx) {
+  managerHolder.ctx = ctx
+  try {
+    // DSH 4.0 ships HMR: bundle changes are composed into the running Host live,
+    // so an update neither needs a process restart nor a temporary deactivation.
+    ctx.inject(['hmr'], (scope) => {
+      const hmr = scope?.hmr ?? scope?.get?.('hmr') ?? null
+      if (!hmr) return
+      managerHolder.hmr = true
+      bundlesCache.at = 0
+      return () => {
+        managerHolder.hmr = false
+      }
+    })
+  } catch {
+    // Host without HMR: the legacy restart-required path below still applies.
+  }
   try {
     ctx.inject(['pluginManager'], (scope) => {
       const pm = scope?.pluginManager ?? scope?.get?.('pluginManager') ?? null
@@ -724,6 +740,17 @@ function capturePluginManager(ctx) {
     })
   } catch {
     // Host without the manager service: the panel stays read-only and says so.
+  }
+}
+
+// True when the running Host composes profile changes live (HMR). Plugin code is
+// then reloaded in-process; only the client half needs a page refresh.
+function hasLiveReload() {
+  if (managerHolder.hmr) return true
+  try {
+    return Boolean(managerHolder.ctx?.hmr ?? managerHolder.ctx?.get?.('hmr'))
+  } catch {
+    return false
   }
 }
 
@@ -1138,6 +1165,7 @@ export async function checkUpdates({ force = false } = {}) {
     releaseWindow: { minutes: releaseWaitPolicy().minutes, source: releaseWaitPolicy().source },
     market: market ? { count: market.size, error: marketCache.error } : null,
     marketable: marketable.length,
+    runtime: { liveReload: hasLiveReload() },
     items,
   }
 }
@@ -1970,6 +1998,7 @@ export function buildData(usage) {
     plugins: sortRows(rows.map((row) => ({ ...row }))),
     extras,
     usage: usage ? usageMeta(usage) : null,
+    runtime: { liveReload: hasLiveReload() },
   }
 }
 
@@ -2072,7 +2101,7 @@ async function run(args) {
     }
     lines.push(
       '',
-      '说明：检查本身只读对比 npm registry，不写磁盘。真要更新，用 action="update" name="包名" version="目标版本" confirm=true（走宿主 pluginManager：先卸载再装精确版本，失败回滚，通常要重启 DSH 才生效）；也可以直接点侧边栏「插件清单」面板里的「更新」按钮。卸载用 action="remove" name="包名" confirm=true（或面板卡片里的「卸载」按钮）。本插件是本地开发包，没有发布源，故不参与自我更新。',
+      '说明：检查本身只读对比 npm registry，不写磁盘。真要更新，用 action="update" name="包名" version="目标版本" confirm=true（走宿主 pluginManager：先卸载再装精确版本，失败回滚；DSH 4.0 热更新即时生效，旧版宿主通常要重启 DSH 才生效）；也可以直接点侧边栏「插件清单」面板里的「更新」按钮。卸载用 action="remove" name="包名" confirm=true（或面板卡片里的「卸载」按钮）。本插件是本地开发包，没有发布源，故不参与自我更新。',
     )
     return lines.join('\n')
   }
@@ -2102,7 +2131,7 @@ async function run(args) {
     }
     lines.push(
       '',
-      '要装某个版本（包括回退到旧版），用 action="update" name="' + name + '" version="目标版本" confirm=true：宿主会先卸载再装这个精确版本，失败回滚，通常要重启 DSH 才生效。',
+      '要装某个版本（包括回退到旧版），用 action="update" name="' + name + '" version="目标版本" confirm=true：宿主会先卸载再装这个精确版本，失败回滚；DSH 4.0 热更新即时生效，旧版宿主通常要重启 DSH 才生效。',
     )
     return lines.join('\n')
   }
@@ -2117,7 +2146,7 @@ async function run(args) {
       if (!row) return `profile 里没有 ${name}。`
       return [
         `将要${enabling ? '启用' : '停用'} **${row.title}**（\`${name}\`）：`,
-        enabling ? '- 把它重新选进 profile（写回 profile manifests），重启后挂载。' : '- 把它从 profile 的选择里去掉（写回 profile manifests），重启后不再挂载；包文件不动，随时可以再启用。',
+        enabling ? '- 把它重新选进 profile（写回 profile manifests）；DSH 4.0 立即重载，旧版宿主重启后挂载。' : '- 把它从 profile 的选择里去掉（写回 profile manifests）；DSH 4.0 立即卸载，旧版宿主重启后不再挂载；包文件不动，随时可以再启用。',
         '- 走宿主 pluginManager.setBundleEnabled，失败会保留原状。',
         '',
         `确认执行：action="${action}" name="${name}" confirm=true`,
@@ -2148,8 +2177,8 @@ async function run(args) {
       const viaMarket = String(args?.source || '').trim() === 'market'
       return [
         viaMarket
-          ? `从插件市场更新 ${name || '（未指定插件）'} 是写操作：它会取市场目录（https://awesome-dsh-plugin.com/plugins.json）里登记的 tarball 直接安装，不比较 npm 版本；装失败会自动恢复原状，通常需要重启 DSH 才生效。`
-          : `更新 ${name || '（未指定插件）'}${version ? ` 到 v${version}` : ''} 是写操作：它会先把这个插件临时停用（宿主才肯卸掉正在使用的旧版本），期间它的工具、命令、面板入口会短暂不可用；装完自动重新启用。失败会恢复原状与启用状态，成功后通常需要重启 DSH 才生效。`,
+          ? `从插件市场更新 ${name || '（未指定插件）'} 是写操作：它会取市场目录（https://awesome-dsh-plugin.com/plugins.json）里登记的 tarball 直接安装，不比较 npm 版本；装失败会自动恢复原状；DSH 4.0 热更新即时生效，旧版宿主通常需要重启 DSH 才生效。`
+          : `更新 ${name || '（未指定插件）'}${version ? ` 到 v${version}` : ''} 是写操作：它会卸载旧版本再装新版本（DSH 4.0 由热更新即时重载，不再临时停用；旧版宿主会先临时停用、装完自动重新启用）。失败会恢复原状与启用状态；DSH 4.0 热更新即时生效，旧版宿主通常需要重启 DSH 才生效。`,
         viaMarket
           ? '确认后把 name、source="market"、confirm=true 一起传再调用一次（面板里的「市场更新」按钮就是走这条通道）。'
           : '确认后把 confirm=true 一起传再调用一次（面板里的「更新」按钮就是走这条通道）。',
@@ -2192,7 +2221,7 @@ async function run(args) {
       else if (code === 'busy') lines.push('同一个插件有更新正在进行，稍后再试。')
       lines.push(
         summary.restored && summary.restored.length > 0
-          ? `已自动恢复原状（${summary.restored.join('、')}），插件还是原来的版本，没有少东西；重启 DSH 后仍会挂载。`
+          ? `已自动恢复原状（${summary.restored.join('、')}），插件还是原来的版本，没有少东西；DSH 4.0 会立刻重新载入原版本，旧版宿主重启后仍会挂载。`
           : '宿主没有留下可恢复的现场，请用 action="list" 确认这个插件是否还在，必要时重新安装。',
       )
       if (summary.affected) lines.push('', summary.affected)
@@ -2218,7 +2247,7 @@ async function run(args) {
     if (args?.confirm !== true) {
       return [
         `卸载 ${target} 是写操作：宿主会把它从 profile 的依赖与 bundles 声明里移除、删掉它的包文件。` +
-          '它注册的工具、命令与面板入口会立刻消失（宿主代码可能要到重启才彻底卸干净），要恢复得重新安装。',
+          '它注册的工具、命令与面板入口会立刻消失（DSH 4.0 立即卸载干净；旧版宿主的宿主代码可能要到重启才彻底卸干净），要恢复得重新安装。',
         blocked?.code === 'unknown-plugin' ? '（当前 profile 没有声明这个包，先 action="list" 确认包名。）' : '',
         '确认后把 confirm=true 一起传再调用一次（面板卡片里的「卸载」按钮就是走这条通道）。',
       ]
@@ -2338,6 +2367,16 @@ async function performUpdate(name, version, options = {}) {
   if (!row) {
     return { ok: false, name, error: { code: 'unknown-plugin', diagnostic: '当前 profile 没有声明这个包' } }
   }
+  if (name === SELF) {
+    return {
+      ok: false,
+      name,
+      error: {
+        code: 'cannot-update-self',
+        diagnostic: '插件清单不在这里更新自己：npm 上的同名包是插件市场的索引包，不是本插件。要升级请从它的 GitHub Release 或市场页重新下载安装。',
+      },
+    }
+  }
   const pm = managerHolder.pm
   if (!pm || typeof pm.updateBundle !== 'function') {
     return {
@@ -2357,15 +2396,15 @@ async function performUpdate(name, version, options = {}) {
   const requestId = `catalog-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
   const snapshot = snapshotPackage(name)
 
-  // Turning the bundle off first is what makes the host able to unload it. Its own
-  // update path is remove-then-install, and the removal refuses while a loader fiber
-  // of this plugin is still alive (`bundle-in-use` — what users see as「插件正在使用中」).
-  // Deselecting it persists in the profile manifests and asks the host to reload, so
-  // the removal that follows has a chance to succeed. We put the selection back after
-  // the files are in place, so the next boot mounts the new version.
-  const canToggle = typeof pm.setBundleEnabled === 'function'
+  // DSH 4.0 ships HMR: the Host unloads and reloads plugins live, so an update is
+  // composed straight into the running process — no temporary deactivation and no
+  // process restart. Older hosts (no HMR service) keep the previous approach: turn
+  // the bundle off first so the removal that follows is allowed, then put the
+  // selection back once the files are in place.
+  const live = hasLiveReload()
+  const canToggle = typeof pm.setBundleEnabled === 'function' && !live
   let wasEnabled = false
-  if (canToggle) {
+  if (typeof pm.setBundleEnabled === 'function') {
     await bundlesInfo(false)
     const info = bundlesCache.map.get(name)
     // 宿主没给 enabled 时，退回 profile 的 bundles 声明：在里面就算启用。
@@ -2401,8 +2440,48 @@ async function performUpdate(name, version, options = {}) {
     }
   }
 
-  const attempt = async () =>
-    spec ? pm.installBundle(spec, { requestId }) : pm.updateBundle(name, version, { requestId })
+  // 4.0's updateBundle only moves a registry-installed copy (or a pinned Git copy)
+  // forward to a newer version; a market tarball, a file: install and a rollback
+  // are driven as remove-then-install ourselves. With HMR that also makes
+  // installBundle legal: it refuses a name still in the profile dependencies
+  // (`already-installed`), so the removal has to come first.
+  const installedVersion = row.version || ''
+  const own = Boolean(spec)
+    ? true
+    : !(row.specKind === 'registry' && compareVersions(version, installedVersion) > 0)
+  const enabledOption = wasEnabled === false ? { enabled: false } : {}
+  const attempt = async () => {
+    if (!own) return pm.updateBundle(name, version, { requestId })
+    if (!live && spec) {
+      // Older hosts replace a market tarball in one installBundle call.
+      return pm.installBundle(spec, { requestId })
+    }
+    if (typeof pm.removeBundle !== 'function' || typeof pm.installBundle !== 'function') {
+      // No remove/install pair on this manager: let the host refuse with its own reason.
+      return pm.updateBundle(name, version, { requestId })
+    }
+    const removal = await pm.removeBundle(name)
+    const removalApplication = String(removal?.result?.application || removal?.application || '')
+    if (removalApplication === 'failed' || removalApplication === 'cancelled') return removal
+    return spec
+      ? pm.installBundle(spec, { requestId, ...enabledOption })
+      : pm.installBundle(`${name}@${version}`, { requestId, ...enabledOption })
+  }
+
+  // With HMR the files are put back by restoreSnapshot, but the Host still has the
+  // removed copy composed; asking the manager to (re)select the bundle makes it
+  // reload, which reconciles the restored files back into the runtime.
+  const revive = async () => {
+    if (!live) return reactivate()
+    if (typeof pm.setBundleEnabled !== 'function') return false
+    try {
+      await pm.setBundleEnabled(name, wasEnabled === true)
+      await bundlesInfo(true)
+      return true
+    } catch {
+      return false
+    }
+  }
 
   await deactivate()
   try {
@@ -2426,11 +2505,15 @@ async function performUpdate(name, version, options = {}) {
     await bundlesInfo(true)
     if (!summary.ok || String(summary.application) === 'failed') {
       const restored = restoreSnapshot(snapshot)
-      const restoredSelection = await reactivate()
+      const restoredSelection = await revive()
       const code = summary.error?.code || ''
       const affected = inUse(summary)
-        ? '这个插件正被运行中的会话使用，宿主连「先卸载再装」都不肯做（bundle-in-use）。已经把它恢复成原样；' +
-          '可以先完全退出 DSH 再打开，回到面板点更新——那时候它没有在跑，就能装。'
+        ? live
+          ? '这个插件正被运行中的会话使用，宿主连「先卸载再装」都不肯做（' +
+            (summary.error?.code || 'bundle-in-use') +
+            '）。已经把它恢复成原样；先把它停用（关掉）再点更新，停用状态下没有运行中的副本，就能卸掉重装。'
+          : '这个插件正被运行中的会话使用，宿主连「先卸载再装」都不肯做（bundle-in-use）。已经把它恢复成原样；' +
+            '可以先完全退出 DSH 再打开，回到面板点更新——那时候它没有在跑，就能装。'
         : ''
       return {
         name,
@@ -2465,7 +2548,7 @@ async function performUpdate(name, version, options = {}) {
     }
   } catch (error) {
     const restored = restoreSnapshot(snapshot)
-    const restoredSelection = await reactivate()
+    const restoredSelection = await revive()
     return {
       ok: false,
       name,
@@ -2946,6 +3029,13 @@ const MARKET_RESTART_ROUTE = '/dsh-market/restart'
 const LOOPBACK_AUTHORITY = /^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/iu
 
 async function restartCapability(req) {
+  if (hasLiveReload()) {
+    return {
+      available: false,
+      reason: 'live-reload',
+      hint: 'DSH 4.0 自带热更新（HMR）：插件更新即时生效，不需要重启；刷新页面即可看到最新界面。',
+    }
+  }
   const host = String(req?.headers?.host || '').trim()
   if (!LOOPBACK_AUTHORITY.test(host)) {
     return {
@@ -3245,7 +3335,7 @@ export function apply(ctx) {
             type: 'string',
             enum: ['list', 'categories', 'search', 'get', 'usage', 'updates', 'update', 'remove', 'export', 'versions', 'enable', 'disable'],
             description:
-              'list: all plugins grouped by category; categories: counts only; search: filter by query; get: one plugin detail; usage: how often the tools of each plugin were actually called in the local session logs (read-only); updates: check installed versions against the npm registry; update: install a newer version of one plugin (write operation, needs confirm=true); remove: uninstall one plugin (write operation, needs confirm=true); export: write the whole catalogue out as a Word file (or PDF) into the export folder (write operation, needs confirm=true). versions: every published version of one plugin, newest first, with the installed one marked (read-only; this is how you plan a rollback). enable / disable: select or deselect one plugin in the profile through pluginManager.setBundleEnabled, so it stops mounting after a restart (write operation, needs confirm=true; the panel refuses to disable itself).',
+              'list: all plugins grouped by category; categories: counts only; search: filter by query; get: one plugin detail; usage: how often the tools of each plugin were actually called in the local session logs (read-only); updates: check installed versions against the npm registry; update: install a newer version of one plugin (write operation, needs confirm=true); remove: uninstall one plugin (write operation, needs confirm=true); export: write the whole catalogue out as a Word file (or PDF) into the export folder (write operation, needs confirm=true). versions: every published version of one plugin, newest first, with the installed one marked (read-only; this is how you plan a rollback). enable / disable: select or deselect one plugin in the profile through pluginManager.setBundleEnabled, so it stops mounting (immediately on DSH 4.0 HMR hosts, after a restart on older hosts) (write operation, needs confirm=true; the panel refuses to disable itself).',
           },
           query: { type: 'string', description: 'search keyword, or the name/title fragment for get.' },
           name: { type: 'string', description: 'Exact package name for action="get" / action="update" / action="remove" / action="versions" / action="enable" / action="disable".' },

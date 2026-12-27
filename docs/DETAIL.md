@@ -35,14 +35,14 @@
 - **新版本等待期与插件市场同口径（等待期 = 不可更新）**：市场不提示刚发布不到一天的新版本（pnpm 的 `minimumReleaseAge`，默认 1440 分钟）。本插件读同一个设置（环境变量 → profile 的 `pnpm-workspace.yaml` → 默认 24 小时）与同一份 `minimumReleaseAgeExclude` 白名单：命中等待期的版本**按不可更新处理** —— 卡片上不出现「可更新」徽标、不进「只看可更新」、不会被「一键更新」带上，只在状态行显示「另有 N 个已发布但仍在等待期，暂不提示」，点开卡片能看到「vX 已发布…YYYY-MM-DD HH:mm 之后会自动出现」。写进白名单的版本立刻恢复成可更新——市场也是这么放的。
 - **「使用：」行（每张卡片）**：如「使用：2075 次 · 占插件调用 80.9% · 占全部工具调用 38.1%」，前面一条小蓝条按占比伸缩；从没被调用过的插件显示「暂无工具调用记录」。点开卡片能看到「最近一次调用」与「被调用的工具：ops_bash ×2028、ops_inspect_local_file ×47」。
 - **「卸载」按钮（每张卡片）**：只有宿主说这个包可以移除时才出现。点一下同样先出确认条，写清它会删除什么、入口会立刻消失、**没有撤销按钮**（要回来得重新安装）；确认后卡片显示「已卸载 dsh-ppt（v0.36.0），重启 DSH 后彻底卸干净」，面板顶部出现「已卸载：…」提示。
-- **「更新」按钮（每张卡片）与「一键更新（N 个）」（顶部）**：点一下先出确认条，写清从哪个版本到哪个版本、**会先把该插件临时停用**（宿主才肯卸掉正在使用的旧版本，否则会以 `bundle-in-use` 拒绝）、装完自动重新启用、失败会恢复原状与启用状态。确认后才真正执行；卡片上随即显示「已更新 v0.35.0 → v0.36.0（更新期间已临时停用，现已重新启用），完全退出 DSH 再打开后生效」。多个插件按顺序逐个更新（同一时刻只跑一个）；需要重启时面板顶部出现提示；这台机器允许插件自重启时，更新成功约 1 秒后自动重启。
+- **「更新」按钮（每张卡片）与「一键更新（N 个）」（顶部）**：点一下先出确认条，写清从哪个版本到哪个版本、失败会恢复原状。在 DSH 4.0（宿主提供 HMR 热更新）上，更新由宿主的 `pluginManager` 直接应用并即时生效，确认条写明「热更新即时生效，不会临时停用」，卡片结果行显示「已更新 …（热更新即时生效）」。旧版宿主（没有 HMR）仍会**先把该插件临时停用**再卸旧装新，装完自动重新启用，失败则恢复原状与启用状态，卡片显示「…完全退出 DSH 再打开后生效」。多个插件按顺序逐个更新（同一时刻只跑一个）；旧版宿主需要重启时面板顶部出现提示，允许自重启的宿主约 1 秒后自动重启。
 - **「开关」行（点开卡片）**：显示这个插件当前是启用还是停用，并给一个「启用 / 停用」按钮。停用只是把它从 profile 的选择里去掉，**包文件不删**，重启后不再挂载；想用再点启用即可。
 - **「安装来源」行（点开卡片）**：把这个包在 profile 里的依赖声明原样写出来（如 `github:owner/repo#<commit>`、`link:../../../Desktop/ops`），并说明 git 固定提交的包不会自动更新、本地目录的包跟着源目录变。
 - **「版本历史」（点开卡片）**：向 npm 要这个包的全部已发布版本（最多列 40 个、面板显示前 12 个），标出当前版本、`latest` 与预发布；每个旧版本后面都有「装此版本」，点它走的是和更新同一条通道（先卸后装、失败自动恢复）。
-- **「重启 DSH」/「刷新页面」（顶部右侧）**：更新完插件宿主侧代码不会自己换，必须重启进程才生效——关窗口不等于退出（托盘/后台会留着旧进程）。这个按钮**先探测能力再决定文案**：面板挂载时读 `GET /dsh-plugin-catalog/restart.json`，它拿一个故意错配 Origin 的 POST 去问插件市场（守卫顺序 allowRestart → debugger → same-origin，所以一定在排期之前被挡下，不会真的重启）。回 `self-restart is disabled` 时说明这台机器（桌面版）把重启权留给启动器，按钮变成「刷新页面」，并写明刷新换不掉宿主代码；回 `same-origin` 拒绝才说明守卫已过、能自重启，按钮是「重启 DSH」，确认后 `POST /dsh-plugin-catalog/restart` 转交市场那套自重启（页面断开几秒，能连上再刷新即可）。一次重启覆盖这一轮所有更新过的插件；有更新/卸载/导出在跑时 409。
+- **「刷新页面」/「重启 DSH」（顶部右侧）**：面板挂载时读 `GET /dsh-plugin-catalog/restart.json`。DSH 4.0 的 HMR 宿主直接回 `live-reload`：更新即时生效，按钮是「刷新页面」，刷新即可看到新界面，不需要重启进程。旧版宿主则拿一个故意错配 Origin 的 POST 去问插件市场（守卫顺序 allowRestart → debugger → same-origin，所以一定在排期之前被挡下，不会真的重启）：回 `self-restart is disabled` 时（桌面版）按钮变成「刷新页面」，并写明旧版宿主刷新换不掉宿主代码；回 `same-origin` 拒绝才说明能自重启，按钮是「重启 DSH」，确认后 `POST /dsh-plugin-catalog/restart` 转交市场那套自重启。一次重启覆盖这一轮所有更新过的插件；有更新/卸载/导出在跑时 409。
 - **一键导出到桌面（顶部右侧）**：选 Word 或 PDF，点一下就把「当前清单」写成文件（**只写你选的那一种**：选 PDF 时中间的 Word 走系统临时目录，转完即删），**落在桌面**（`%USERPROFILE%\Desktop`，中文/OneDrive 桌面也认），文件名 `DeepSeek Harness 插件使用清单-<时间戳>.docx`（同名 `.pdf` 紧随其后）；结果行给出大小、页数、**文件的完整路径**（带「复制路径」按钮）与「下载一份」链接——文件本来就已经写在那个目录里，点「下载一份」只是让浏览器再存到它自己的下载目录（通常是系统的「下载」文件夹）。同一时刻只允许一次导出，连点会得到 `export-busy`，不会一次堆出一串文件。PDF 依靠 DSH 自带的那套 LibreOffice，找不到时自动只给 Word 并说明原因。
 
-面板数据来自宿主侧路由 `/dsh-plugin-catalog`（JSON，只读），更新检查走 `/dsh-plugin-catalog/updates.json`（`?force=1` 跳过缓存），使用统计走 `/dsh-plugin-catalog/usage.json`（`?force=1` 跳过缓存），更新执行走 `POST /dsh-plugin-catalog/update`、卸载走 `POST /dsh-plugin-catalog/remove`、启用/停用走 `POST /dsh-plugin-catalog/toggle`（`{ name, enabled, confirm: true }`，都要 `confirm: true`，且只接受本机回环地址）；版本历史走 `GET /dsh-plugin-catalog/versions.json?name=<包名>`；另有一个不依赖面板席位的独立清单页 `GET /dsh-plugin-catalog/page`（整页 HTML，可打印/存 PDF）。重启能力探测走 `GET /dsh-plugin-catalog/restart.json`（面板据此切换按钮文案），重启走 `POST /dsh-plugin-catalog/restart`（`confirm: true`；本机回环 + 同源，转发给插件市场的自重启通道，有更新/卸载/导出在跑时 409），导出走 `POST /dsh-plugin-catalog/export`（`format: 'docx' | 'pdf'`、`confirm: true`；同一时刻只跑一次，忙时 429 `export-busy`），下载走 `GET /dsh-plugin-catalog/export/download?file=<文件名>`（只肯发导出目录里的 `.docx` / `.pdf`）。读取路由不可用时面板会显示内置快照并提示原因，不会白屏。
+面板数据来自宿主侧路由 `/dsh-plugin-catalog`（JSON，只读；带 `runtime.liveReload` 表示宿主是否提供 HMR 热更新），更新检查走 `/dsh-plugin-catalog/updates.json`（`?force=1` 跳过缓存），使用统计走 `/dsh-plugin-catalog/usage.json`（`?force=1` 跳过缓存），更新执行走 `POST /dsh-plugin-catalog/update`、卸载走 `POST /dsh-plugin-catalog/remove`、启用/停用走 `POST /dsh-plugin-catalog/toggle`（`{ name, enabled, confirm: true }`，都要 `confirm: true`，且只接受本机回环地址）；版本历史走 `GET /dsh-plugin-catalog/versions.json?name=<包名>`；另有一个不依赖面板席位的独立清单页 `GET /dsh-plugin-catalog/page`（整页 HTML，可打印/存 PDF）。重启能力探测走 `GET /dsh-plugin-catalog/restart.json`（面板据此切换按钮文案），重启走 `POST /dsh-plugin-catalog/restart`（`confirm: true`；本机回环 + 同源，转发给插件市场的自重启通道，有更新/卸载/导出在跑时 409），导出走 `POST /dsh-plugin-catalog/export`（`format: 'docx' | 'pdf'`、`confirm: true`；同一时刻只跑一次，忙时 429 `export-busy`），下载走 `GET /dsh-plugin-catalog/export/download?file=<文件名>`（只肯发导出目录里的 `.docx` / `.pdf`）。读取路由不可用时面板会显示内置快照并提示原因，不会白屏。
 
 ## 模型工具
 
@@ -75,45 +75,46 @@
 - `/plugin-catalog`：不打开面板也能查清单。`/plugin-catalog` 给总数、各大类计数与使用排行前三；`/plugin-catalog updates` 给可更新列表；`/plugin-catalog dsh-ppt` 给单个插件的详情（版本、状态、挂载项、使用）；`/plugin-catalog 浏览器与视觉` 给某一类。
 - 面板席位（`sidebar.panellist`）是 DSH 未公开的扩展点，万一哪天挪走，命令与 `GET /dsh-plugin-catalog/page` 这两个入口仍然可用：前者在对话里出结果，后者是一整页可打印的清单。
 
-## 更新为什么要先停用
+## 更新流程：DSH 4.0 热更新 vs 旧版先停用
 
-宿主的更新是 **remove-then-install**：先把旧版本从 profile 里移除、再装新版本。移除那一步会检查插件声明的 loader 行是否还有存活的 fiber，只要有，就抛 `bundle-in-use`——面板上看到的就是「插件正在使用中」。它不是网络问题，也不是权限问题，而是「旧的还挂着，新的没法覆盖」。
+**DSH 4.0（宿主带 HMR 热更新）**：更新经宿主的 `pluginManager` 应用并即时生效，面板不再先停用插件，也不需要重启：
 
-所以本插件的更新流程是：
+1. registry 安装的普通升级 → `pluginManager.updateBundle(name, version, { requestId })`，宿主卸旧装新并热应用；
+2. 本地 `file:` / `link:` 包、市场 tarball 或回退到旧版本 → `updateBundle` 只接受 registry 同名包或 pinned git commit，所以本插件 `removeBundle(name)` 后 `installBundle(spec 或缺省的 name@version, { requestId })`；本来就停用的包保持停用（不传 `enabled`），不擅自启用；
+3. 失败时把快照拷回、把 profile 的 `dependencies` / `bundles` 写回，再用 `setBundleEnabled(name, 原启用状态)` 触发宿主重载恢复的版本；旧版宿主则用原来的启用流程。
+
+**旧版宿主（没有 HMR）**：宿主的更新是 remove-then-install，移除那一步会检查插件声明的 loader 行是否还有存活的 fiber，只要有就抛 `bundle-in-use`（面板上显示「插件正在使用中」）。所以旧流程是：
 
 1. `listBundles()` 读当前启用状态；
-2. `setBundleEnabled(name, false)` 把它从 profile 的选择里去掉（这一步只改 manifest，不删包），宿主随即 reconcile，让旧 fiber 有机会退出；
+2. `setBundleEnabled(name, false)` 把它从 profile 的选择里去掉（只改 manifest，不删包），宿主 reconcile，让旧 fiber 退出；
 3. 调 `updateBundle()` / `installBundle()`；
-4. 成功后 `setBundleEnabled(name, true)` 把它选回去，下次启动就挂载新版本；失败则恢复原状，并把启用状态也还原。
+4. 成功后 `setBundleEnabled(name, true)` 选回去，下次启动挂载新版本；失败则恢复原状并还原启用状态。
 
-如果宿主仍报 `bundle-in-use`，会再走一次「启用 → 停用」强制触发一次 reconcile 后重试一次；还不行就如实告诉用户「这个插件正被运行中的会话使用，先完全退出 DSH 再更新」。本来就停用的插件不会被擅自启用。
-## 桌面版为什么没有「重启」
+旧版宿主仍报 `bundle-in-use` 时，再走一次「启用 → 停用」强制 reconcile 后重试一次；还不行就提示「先完全退出 DSH 再更新」。本来就停用的插件不会被擅自启用。
 
-插件市场的重启路由在官方 desktop 分支里被写死 `allowRestart: false`（`dshmarket/lib/index.js:365`），因为桌面宿主是 Electron 的子进程，生命周期属于启动器；插件把它杀掉再由后台助手拉起，并不能保证窗口与启动器状态正确。所以对「更新后要生效」，桌面版只有一条正路：**完全退出再打开**。
+## 关于「重启」与「刷新」（DSH 4.0 起不再需要重启）
 
-刷新页面能做什么、不能做什么：
-
-- 能：立刻加载新的 `client.js`（面板、按钮、文案），纯前端改动刷一下就生效；
-- 不能：宿主侧的路由、工具、斜杠命令是进程启动时注册进 cordis 的，刷新不会重新 import 它们。插件更新绝大多数都含宿主侧文件，所以「刷新代替重启」只在纯前端改动时成立。
-
-本插件的做法是把边界讲清楚：探测失败时按钮是「刷新页面」，同时说明「刷新页面只换界面，换不掉宿主代码」，并把「完全退出（托盘也要退）」写进横幅，而不是让用户点一个注定 403 的按钮。
+- **DSH 4.0（HMR 宿主）**：宿主热重载插件代码，更新后即时生效；顶栏按钮显示「刷新页面」，刷新即可加载新的 `client.js`（面板、按钮、文案）。不需要重启进程。
+- **旧版桌面宿主（没有 HMR）**：插件市场的重启路由在官方 desktop 分支写死 `allowRestart: false`（`dshmarket/lib/index.js:365`），生命周期属于启动器；所以旧版桌面宿主要完全退出再打开。
+- 刷新能做什么、不能做什么：能立刻加载新的 `client.js`；在 4.0 上宿主侧的路由、工具、斜杠命令由 HMR 热重载，刷新也能拿到新界面；在旧版宿主上没有 HMR，刷新不会重新 import 宿主代码。
+- 本插件先探测能力再决定按钮：HMR 宿主回 `live-reload`；旧版普通宿主回 `same-origin` 拒绝说明能自重启，给「重启 DSH」；旧版桌面宿主回 `self-restart is disabled`，降级成「刷新页面」并说明需完全退出 DSH。不给必然失败的按钮。
 
 ## 边界
 
 - **精编说明是构建时写好的**，覆盖制作这份插件时已知的插件；以后新装的插件仍会被扫描出来，显示版本与元数据描述，并自动摘 README 用法，只是没有精编的一句话「怎么用」。
 - 挂载项来自 patch 文件，反映「声明了什么」，不等于运行时一定成功加载；README 节选是原文摘录，可能带作者自己的安装前提。
 - 宿主进程若没有 `DSH_PROFILE_DIR`（桌面版常见），会回退到扫描 `$DSH_HOME/profiles/*`，挑出声明了本插件的那个 profile；都找不到时才只输出内置精编清单。
-- **更新不是自己写一套安装器**：它转发到宿主的 `pluginManager.updateBundle()`，由那里负责卸载旧版本、装精确版本、`expected` 校验与重启语义；走市场通道时改调 `pluginManager.installBundle(tarball)`。本插件不碰 `pnpm`，也不碰 profile 的 `package.json`——除了下面这条失败恢复。
+- **更新不是自己写一套安装器**：它转发到宿主的 `pluginManager`，由那里负责卸旧装新、`expected` 校验与重启语义；DSH 4.0 起 `updateBundle()` 只接受 registry 同名包或 pinned git commit，本地 `file:` / `link:` 的升级与回退改走 `removeBundle()` + `installBundle()`。本插件不碰 `pnpm`，也不碰 profile 的 `package.json`——除了下面这条失败恢复。
 - **更新失败会自动恢复原状（宿主的 remove-then-install 失败后不会自己回滚）**：更新前把包目录复制到 `os.tmpdir()/dsh-plugin-catalog-backup-<包名>-<时间戳>`，并记下它在 profile 的 `dependencies` 规格、是否在 `bundles` 里、当前版本；宿主报告 `failed` 时把目录拷回、把这两处声明写回 profile，面板显示「已自动恢复原状（插件文件、profile 声明），插件还是原来的版本」。成功则删掉备份。
 - **失败会给一句人话诊断**：解析宿主的安装输出，命中 `fetch failed` / `ETIMEDOUT` / `ECONNRESET` / `ENOTFOUND` 时直接指出「本机访问 github.com 不通（DNS 被污染或网络抖动）」，并点出 profile 里还有几个远程规格依赖受影响，建议改用本地 tarball 或先修网络——这比只显示 `operation-error` 有用得多。
 - **导出不依赖任何第三方库**：`.docx` 是本插件自己按 OOXML 拼的（`docx.js`，含手写 ZIP），PDF 才借 DSH 安装目录里的 `@deepseek-ai/libreoffice-kit`。导出的文件只是快照，不改任何插件或 profile；重新导出即刷新。
-- 重启不自建一套机制：宿主只是把请求转给插件市场的 `/dsh-market/restart`（它已经把 asar 入口、隐藏控制台、端口未释放时的 EADDRINUSE、supervisor 检测这些都处理过）。市场不在或该路由没响应时如实报「没有可用的重启通道」。
-- **桌面版没有插件可用的重启通道**：`dshmarket` 在官方 desktop 分支（`lib/index.js:365`）写死 `allowRestart: false`——桌面宿主的生命周期属于启动器，插件杀掉 Electron 的子进程再自己拉起不是它该做的事。所以本插件不承诺重启：探测到 `self-restart is disabled` 就把按钮降级成「刷新页面」，并在文本里写清「刷新换不掉宿主代码」，不给必然失败的按钮。
+- 重启不自建一套机制：DSH 4.0 的 HMR 宿主不需要重启（`restart.json` 直接回 `live-reload`）；旧版宿主只是把请求转给插件市场的 `/dsh-market/restart`（它已经把 asar 入口、隐藏控制台、端口未释放时的 EADDRINUSE、supervisor 检测这些都处理过）。市场不在或该路由没响应时如实报「没有可用的重启通道」。
+- **旧版桌面版没有插件可用的重启通道**：`dshmarket` 在官方 desktop 分支（`lib/index.js:365`）写死 `allowRestart: false`——桌面宿主的生命周期属于启动器。旧版桌面宿主上探测到 `self-restart is disabled` 就把按钮降级成「刷新页面」，并在文本里写清「刷新换不掉宿主代码」；DSH 4.0 起宿主有 HMR，更新即时生效，刷新即可。
 - 导出只写桌面（或调用方显式指定的 `dir`）；下载路由只肯发桌面与旧的 `~/.dsh/exports/plugin-catalog/` 里的 `.docx` / `.pdf`，路径穿越一律 400。
 - 因此能更新的只有 `pluginManager` 判定可更新的包（registry 安装的第三方 profile 依赖，且清单里有 semver 版本）：随装自带的、`link:`/`file:` 本地开发的、git 固定提交的，卡片上没有普通的「更新」按钮——本插件自己是本地开发包，故不参与自我更新。
 - **例外只有市场通道**：只要市场目录里该包登记了 `tarball`，就有「市场更新」按钮（git/本地包也一样，因为它装的是市场给的 tarball，不查 npm 版本）。没有 tarball 的市场条目不给按钮，并在工具里说明「只能等作者发布或走 npm」。
-- 更新是写操作：路由只接受本机回环地址、要求 `confirm: true`，同一插件同时只允许一个更新在跑；面板里点了按钮还要再点一次「确认更新」。
-- 装完多半要**重启 DSH** 才生效（宿主报告 `restart-required` 时面板会明说）；重启后版本号才会刷新。
+- 更新是写操作：路由只接受本机回环地址、要求 `confirm: true`，同一插件同时只允许一个更新在跑；面板里点了按钮还要再点一次「确认更新」。不允许经 npm 同名包更新自己：npm 上的 `dsh-plugin-catalog` 是插件市场的索引包，不是本插件（`cannot-update-self`）。
+- 旧版宿主装完多半要**重启 DSH** 才生效（宿主报告 `restart-required` 时面板会明说，重启后版本号才会刷新）；DSH 4.0（HMR 宿主）上即时生效。
 - **卸载同样不是自己写一套删除器**：它转发到 `pluginManager.removeBundle()`，由宿主改 profile manifest、删包文件、处理在跑的 agent。可卸载性也由宿主给（`listBundles()` 的 `removable` / `optional` / `official` / `readOnlyReason`），面板不自己猜。
 - 卸载**没有撤销按钮**（宿主的 `removeBundle` 只回滚失败的安装，不保留可一键恢复的备份）：要装回来得重新走安装。
 - 本插件**不卸载自己**：那会连带删掉面板和 `plugin_catalog` 工具。要卸载它请到「设置 → 插件」。
@@ -136,8 +137,8 @@
 1. 面板点击 → `POST /dsh-plugin-catalog/update`，body `{ name, version, confirm: true }`。
 2. 宿主校验：回环地址、`confirm`、包名与 semver 格式（市场通道改为校验市场条目存在且有 `tarball`）、该包在 profile 的声明里、同一插件没有在跑的更新。
 3. **先快照**：包目录 → `os.tmpdir()/dsh-plugin-catalog-backup-<包名>-<时间戳>`，同时记下 profile 的依赖规格、`bundles` 成员与当前版本。
-4. 调 `ctx.inject(['pluginManager'])` 拿到的服务：`updateBundle(name, version, { requestId })`；市场通道为 `installBundle(tarball, { requestId })`。
-5. 回来的 `result.application` 决定提示：`applied`（已生效）、`restart-required`（重启后生效，带 `restartReason`）、`failed`（`error.code` 如 `incompatible-version` / `not-bundle` / `unexpected-package`，附带诊断）。**失败即回滚**：拷回包目录 + 把 `dependencies` 与 `bundles` 写回 profile，然后报「已自动恢复原状」。
+4. 调 `ctx.inject(['pluginManager'])` 拿到的服务：registry 包升级走 `updateBundle(name, version, { requestId })`；本地 `file:` / `link:` 包、市场 tarball 与回退走 `removeBundle(name)` + `installBundle(spec, { requestId })`（本来就停用的包保持停用）。DSH 4.0（HMR）上不再先 `setBundleEnabled(name, false)`；旧版宿主仍在前后临时停用/重新启用。
+5. 回来的 `result.application` 决定提示：`applied`（已生效；4.0 HMR 即此值）、`restart-required`（旧版宿主：重启后生效，带 `restartReason`）、`failed`（`error.code` 如 `incompatible-version` / `not-bundle` / `unexpected-package`，附带诊断）。**失败即回滚**：拷回包目录 + 把 `dependencies` 与 `bundles` 写回 profile；4.0 HMR 上用 `setBundleEnabled(name, 原状态)` 触发宿主重载恢复的版本，旧版宿主还原启用状态，然后报「已自动恢复原状」。
 6. 成功即清掉该包的更新缓存与 README 缓存，删掉快照，面板重读数据，版本号刷新。
 
 ## 卸载是怎么执行的
@@ -163,7 +164,7 @@
 1. 点开卡片 →「查看全部版本」→ `GET /dsh-plugin-catalog/versions.json?name=<包名>`，拿到 npm 上全部已发布版本与 `dist-tags`。
 2. 在某个旧版本后点「装此版本」→ 确认条（写清当前版本与目标版本、装失败会自动恢复）→ `POST /dsh-plugin-catalog/update`，body `{ name, version: <旧版本>, confirm: true }`。
 3. 走的就是更新那条通道：`pluginManager.updateBundle(name, version)` 先卸当前版本、再装目标版本，失败回滚。
-4. 结果行显示「已装回 v0.34.0（原 v0.36.0）」，重启 DSH 后生效。
+4. 结果行显示「已装回 v0.34.0（原 v0.36.0）」；DSH 4.0 热更新即时生效，旧版宿主重启 DSH 后生效。
 
 ## 使用统计是怎么算的
 
@@ -189,6 +190,6 @@
 
 - 说明数据的唯一来源是 `插件清单-生成脚本/plugin_catalog.json`：`catalog.js` 与 `client.js` 的内置快照都由脚本生成，**不要手改**。
 - 安装/升级/卸载插件后跑 `python 插件清单-生成脚本/sync_catalog.py`：自动补新插件、记版本变化、重建 `catalog.js` + `client.js`，并在有变化时重生成 Word 手册。
-- 改 `index.js` / `client.js` 后需重启 DSH 才加载新代码（宿主与 client bundle 都不热更）。
+- 改 `index.js` / `client.js` 后：DSH 4.0 起宿主由 HMR 热重载（刷新页面看新界面）；旧版宿主需重启 DSH。
 - 分类名以 `plugin_catalog.json` 的 `categories` 为准（脚本会写进 `CATEGORIES`）。
 - 使用统计的归属表是 `插件清单-生成脚本/tool_owners.json`：新增插件提供了工具后，在这里加精确名或前缀，再跑 `sync_catalog.py` 就会写进 `catalog.js`。表里没有的工具不会被硬塞给任何插件。

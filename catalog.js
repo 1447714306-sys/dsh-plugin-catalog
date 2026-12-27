@@ -12,23 +12,11 @@ export const CATEGORIES = [
 ];
 
 export const CURATED = {
-  "@anysearch/anysearch-dsh": {
-    display: "@anysearch/anysearch-dsh",
-    category: "开发与集成",
-    purpose: "将 AnySearch 作为插件接入 DSH，原生 web_search 与 web_fetch 即可拿到实时网页搜索与清洗后的正文；另加垂直搜索、批量搜索与能力查询工具",
-    how: "入口：不用点按钮，直接跟模型说要做的事，它会自动调用 anysearch_batch_search、anysearch_capabilities、anysearch_search",
-  },
   "@avengers233/dsh-desktop-control": {
     display: "@avengers233/dsh-desktop-control",
     category: "浏览器与视觉",
     purpose: "让会话直接操控 Windows 桌面的鼠标和键盘，并能截图查看屏幕、用本地 OCR 找屏幕文字、读取 UIA 控件：移动、点击、拖拽、滚轮、输入文字、按快捷键、截图和批量动作",
     how: "入口：不用点按钮，直接跟模型说要做的事，它会自动调用 desktop_find、desktop_keyboard、desktop_mouse、desktop_screenshot 等 7 个",
-  },
-  "@liustack/modlens": {
-    display: "modlens",
-    category: "浏览器与视觉",
-    purpose: "读截图、照片、图表，转成文字与版式",
-    how: "modlens_read_image（传路径或 URL）",
   },
   "@liustack/modsearch": {
     display: "modsearch",
@@ -42,29 +30,23 @@ export const CURATED = {
     purpose: "归档、恢复、收藏会话",
     how: "设置 → 归档会话",
   },
-  "@vectorize-io/hindsight-coding-agents": {
-    display: "hindsight",
-    category: "记忆与上下文",
-    purpose: "仓库级长期记忆页面，回答「为什么」",
-    how: "hindsight_search_pages / hindsight_reflect",
-  },
   "avoid-ai-writing-cn": {
     display: "avoid-ai-writing-cn",
     category: "内容创作",
     purpose: "清掉中文里的 AI 腔",
     how: "说「去掉 AI 味」，或「只标记」",
   },
+  "billion-context": {
+    display: "billion-context",
+    category: "记忆与上下文",
+    purpose: "长会话自动压缩，省 token",
+    how: "自动生效；/acp 看状态，/acp-cache 对账",
+  },
   "dsh-better-sidebar": {
     display: "dsh-better-sidebar",
     category: "界面与陪伴",
     purpose: "每个会话独立右栏：文件树、编辑器、变更",
     how: "右侧栏标签页；sidebar_open",
-  },
-  "dsh-builtin-browser": {
-    display: "dsh-builtin-browser",
-    category: "浏览器与视觉",
-    purpose: "共享真实浏览器，人可随时接管",
-    how: "设置 → 浏览器 装 bridge；dsh_browser_open",
   },
   "dsh-config-manager": {
     display: "dsh-config-manager",
@@ -102,12 +84,6 @@ export const CURATED = {
     purpose: "Agent 专用浏览器 + 实时观察窗",
     how: "ego_navigate → ego_snapshot → ego_click",
   },
-  "dsh-ffmpeg": {
-    display: "dsh-ffmpeg",
-    category: "内容创作",
-    purpose: "基于本机 FFmpeg 的音视频处理工具集：媒体探测、剪辑拼接、预设转码、字幕烧录、视频总览图与 GIF 导出",
-    how: "入口：不用点按钮，直接跟模型说要做的事，它会自动调用 ffmpeg_adjust、ffmpeg_concat、ffmpeg_cut、ffmpeg_encode 等 11 个；README 里的用法：检查环境与放入素材：确认本机已安装 ffmpeg / ffprobe（可先问助手「检查一下 FFmpeg 环境能用吗」），将素材放进当前工作区",
-  },
   "dsh-lit-fetch": {
     display: "dsh-lit-fetch",
     category: "学术文献",
@@ -144,12 +120,6 @@ export const CURATED = {
     purpose: "执行命令、查文件、搜内容",
     how: "ops_bash / ops_inspect_local_file / ops_grep",
   },
-  "dsh-origin-plugin": {
-    display: "dsh-origin-plugin",
-    category: "开发与集成",
-    purpose: "Drive OriginLab Origin scientific plotting from any AI via MCP - 62 tools: file import…",
-    how: "README 里的用法：🚀 模型快速上手：本插件自带 DSH 原生 origin-plotting skill（安装后自动注册，；见下方「skill 速查」），模型画图前加载 skill 或调用 origin_help 即可秒懂用法，",
-  },
   "dsh-pet": {
     display: "dsh-pet",
     category: "界面与陪伴",
@@ -159,7 +129,7 @@ export const CURATED = {
   "dsh-plugin-catalog": {
     display: "插件清单",
     category: "维护与管理",
-    purpose: "在 DSH 侧栏面板里列出已安装插件：作用、怎么用、挂载项、调用次数与使用频率；可就地更新/一键更新（更新前自动临时停用、装完自动重新启用，避免「插件正在使用中」而失败），一键回退与版本历史、启用/停用、卸载，失败自动恢复，还能一键导出到桌面的 Word/PDF。",
+    purpose: "在 DSH 侧栏面板里列出已安装插件：作用、怎么用、挂载项、调用次数与使用频率；适配 DSH 4.0 宿主热更新（HMR），更新即时生效、不再临时停用插件、无需重启；旧版宿主兼容原流程。支持就地更新/一键更新（等待期内的版本按不可更新处理）、一键回退与版本历史、启用/停用、卸载，失败自动恢复，还能一键导出到桌面的 Word/PDF。",
     how: "侧栏「插件清单」面板：搜索/排序、检查更新、更新、回退、启停、卸载、一键导出到桌面（Word/PDF）；也能在输入框用 /plugin-catalog [包名 | updates | 大类名] 查，或打开 /dsh-plugin-catalog/page 看整页清单；模型侧用 plugin_catalog（list/categories/search/get/usage/updates/update/remove/export/versions/enable/disable）。",
   },
   "dsh-plugin-wallpaper-engine": {

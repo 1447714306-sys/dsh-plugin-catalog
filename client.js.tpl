@@ -591,6 +591,10 @@ function useUpdates() {
         return Boolean(info && info.wait && info.wait.held)
       }
 
+      // Host capability reported by /updates.json: DSH 4.0 ships HMR and applies a
+      // plugin update live; older hosts still need a restart (and a temporary
+      // deselect before the old copy can be removed).
+      var liveReload = Boolean(report && report.runtime && report.runtime.liveReload)
       var readyUpdates = updatable
       // 宿主按插件市场的口径把等待期内的版本标成不可更新（hasUpdate false）：
       // 它们只出现在状态行的提示里，不进「只看可更新」，也不会被一键更新带上。
@@ -733,8 +737,9 @@ function useUpdates() {
                     runUpdates(readyUpdates)
                   },
                   disabled: upd.running || readyUpdates.length === 0,
-                  title:
-                    '逐个更新：每个插件会先被临时停用，装完自动重新启用；全部完成后需要完全退出 DSH 再打开才生效',
+                  title: liveReload
+                    ? '逐个更新：DSH 4.0 热更新（HMR）会即时重载每个插件，不用重启'
+                    : '逐个更新：DSH 4.0 热更新会即时生效；旧版宿主会先临时停用、装完自动重新启用，全部完成后要完全退出 DSH 再打开才生效',
                 },
                 upd.running
                   ? '更新中…'
@@ -820,7 +825,8 @@ function useUpdates() {
                       className: 'pc-btn',
                       type: 'button',
                       title: restartCap.loaded && !restartCap.available
-                        ? '这台机器不允许插件自己重启：刷新只换界面，宿主代码要退出 DSH 再打开才会重新加载'
+                        ? restartCap.hint ||
+                          '这台机器不允许插件自己重启：刷新只换界面，宿主代码要退出 DSH 再打开才会重新加载'
                         : '重启 DSH 进程，让刚更新的插件真正生效',
                       onClick: function () {
                         if (restartCap.loaded && !restartCap.available) {
@@ -1177,14 +1183,23 @@ function useUpdates() {
                                 confirm.mode === 'remove'
                                   ? '它会从 profile 的依赖与 bundles 声明里删除、包文件一并删掉，它注册的工具、命令和面板入口立刻消失。这里没有撤销按钮——要回来得重新安装。'
                                   : confirm.mode === 'rollback'
-                                    ? '它会把当前版本卸载、装回这个旧版本。装之前会先把 ' +
-                                      (item.title || item.name) +
-                                      ' 临时停用（宿主才肯卸掉正在使用的旧版本），装完自动重新启用；失败会恢复原状。装好之后要完全退出 DSH 再打开才生效。'
+                                    ? liveReload
+                                      ? '它会把当前版本卸载、装回这个旧版本；DSH 4.0 热更新会即时重新载入，装失败会自动恢复原状。'
+                                      : '它会把当前版本卸载、装回这个旧版本。装之前会先把 ' +
+                                        (item.title || item.name) +
+                                        ' 临时停用（宿主才肯卸掉正在使用的旧版本），装完自动重新启用；失败会恢复原状。装好之后要完全退出 DSH 再打开才生效。'
                                     : confirm.mode === 'disable'
-                                      ? '它会从 profile 的选择里去掉，重启后不再挂载；包文件不会删，随时可以再启用。'
+                                      ? liveReload
+                                        ? '它会从 profile 的选择里去掉，DSH 4.0 会立即卸载它（包文件不会删，随时可以再启用）。'
+                                        : '它会从 profile 的选择里去掉，重启后不再挂载；包文件不会删，随时可以再启用。'
                                       : confirm.mode === 'market'
-                                        ? '它会直接装插件市场目录里登记的 tarball（不查 npm 版本），装失败会自动恢复原状；装好之后多数情况要重启 DSH 才生效。'
-                                      : '它会先**把这个插件临时停用**（宿主才肯卸载正在使用的旧版本），期间它的工具、命令与面板入口会短暂消失；装完会自动重新启用。装失败会恢复原状与启用状态。新版本要完全退出 DSH 再打开才生效。',
+                                        ? '它会直接装插件市场目录里登记的 tarball（不查 npm 版本），装失败会自动恢复原状；' +
+                                          (liveReload
+                                            ? '装好后即时生效。'
+                                            : '装好之后多数情况要重启 DSH 才生效。')
+                                      : liveReload
+                                        ? '它会卸载旧版本再装新版本，DSH 4.0 热更新会即时重载（不用重启，也不会先把它停用）；装失败会自动恢复原状。'
+                                        : '它会先**把这个插件临时停用**（宿主才肯卸载正在使用的旧版本），期间它的工具、命令与面板入口会短暂消失；装完会自动重新启用。装失败会恢复原状与启用状态。新版本要完全退出 DSH 再打开才生效。',
                               ),
                               h(
                                 'div',
@@ -1462,7 +1477,10 @@ function useUpdates() {
                                         updateByName[item.name].latest +
                                         '（当前 v' +
                                         updateByName[item.name].installed +
-                                        '）——点卡片上方的「更新」按钮就地升级，走宿主 pluginManager：先卸载再装精确版本，失败自动回滚，通常要重启 DSH 才生效'
+                                        '）——点卡片上方的「更新」按钮就地升级，走宿主 pluginManager：先卸载再装精确版本，失败自动回滚；' +
+                                        (liveReload
+                                          ? 'DSH 4.0 热更新会即时生效，不用重启'
+                                          : 'DSH 4.0 热更新会即时生效，旧版宿主通常要重启 DSH 才生效')
                                       : updateByName[item.name].held
                                         ? 'v' +
                                           (updateByName[item.name].pendingVersion || updateByName[item.name].latest || '—') +
@@ -1626,7 +1644,7 @@ function useUpdates() {
                 new Date(data.usage.at).toLocaleString('zh-CN', { hour12: false }) +
                 '，缓存 10 分钟。'
               : '',
-            '数据来自当前 profile 的插件声明与各包元数据，合并本插件内置的精编说明；「挂载」取自该包的 cordis.patch.yml，「怎么用」在没有精编说明时摘它 README 的用法小节。「检查更新」只读对比 npm registry（缓存 6 小时）；「更新 / 一键更新」与「卸载」都会真正写盘——它们经宿主的 pluginManager 执行（安装/卸载/失败回滚由它负责），只接受本机回环请求，按钮点下去还要再确认一次。可卸载性由宿主判定：官方内置包与随装可选包只能开关、没有「卸载」按钮；本插件也不卸载自己。装完或卸完多数情况要重启 DSH 才彻底生效，重启后版本号与清单会刷新。',
+            '数据来自当前 profile 的插件声明与各包元数据，合并本插件内置的精编说明；「挂载」取自该包的 cordis.patch.yml，「怎么用」在没有精编说明时摘它 README 的用法小节。「检查更新」只读对比 npm registry（缓存 6 小时）；「更新 / 一键更新」与「卸载」都会真正写盘——它们经宿主的 pluginManager 执行（安装/卸载/失败回滚由它负责），只接受本机回环请求，按钮点下去还要再确认一次。可卸载性由宿主判定：官方内置包与随装可选包只能开关、没有「卸载」按钮；本插件也不卸载自己。DSH 4.0 自带热更新（HMR）：更新/启用/停用会即时重载生效；旧版宿主装完或卸完多数情况要重启 DSH 才彻底生效，重启后版本号与清单会刷新。',
           ),
         ),
       )
